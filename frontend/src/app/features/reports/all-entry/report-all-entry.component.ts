@@ -23,12 +23,14 @@ interface AllEntryRow {
   date: string;
   aavakLedger?: string;
   aavakSubLedger?: string;
+  aavakSub2Ledger?: string;
   aavakFlatNo?: string;
   aavakCashBank?: string;
   aavakAmount?: number;
   aavakDescription?: string;
   javakLedger?: string;
   javakSubLedger?: string;
+  javakSub2Ledger?: string;
   javakCashBank?: string;
   javakAmount?: number;
   javakDescription?: string;
@@ -77,12 +79,12 @@ interface AllEntryRow {
       <table class="abr-table sticky-header all-entry-table">
         <thead>
           <tr>
-            <th colspan="7" class="aavak-header">Aavak</th>
-            <th colspan="5" class="javak-header javak-start">Javak</th>
+            <th colspan="8" class="aavak-header">Aavak</th>
+            <th colspan="6" class="javak-header javak-start">Javak</th>
           </tr>
           <tr>
-            <th class="col-date">Date</th><th class="col-ledger">Ledger</th><th class="col-sub">Sub</th><th class="col-flat">Flat</th><th class="col-cash">Cash/Bank</th><th class="col-amt">Amt</th><th class="col-desc">Desc</th>
-            <th class="col-ledger javak-start">Ledger</th><th class="col-sub">Sub</th><th class="col-cash">Cash/Bank</th><th class="col-amt">Amt</th><th class="col-desc">Desc</th>
+            <th class="col-date">Date</th><th class="col-ledger">Ledger</th><th class="col-sub">Sub</th><th class="col-sub">Sub-2</th><th class="col-flat">Flat</th><th class="col-cash">Cash/Bank</th><th class="col-amt">Amt</th><th class="col-desc">Desc</th>
+            <th class="col-ledger javak-start">Ledger</th><th class="col-sub">Sub</th><th class="col-sub">Sub-2</th><th class="col-cash">Cash/Bank</th><th class="col-amt">Amt</th><th class="col-desc">Desc</th>
           </tr>
         </thead>
         <tbody>
@@ -91,18 +93,20 @@ interface AllEntryRow {
               <td class="col-date">{{ row.date | appDate }}</td>
               <td class="col-ledger">{{ row.aavakLedger ?? '-' }}</td>
               <td class="col-sub">{{ row.aavakSubLedger ?? '-' }}</td>
+              <td class="col-sub">{{ row.aavakSub2Ledger ?? '-' }}</td>
               <td class="col-flat">{{ row.aavakFlatNo ?? '-' }}</td>
               <td class="col-cash">{{ row.aavakCashBank ?? '-' }}</td>
               <td class="col-amt">{{ row.aavakAmount != null ? (row.aavakAmount | indianCurrency) : '-' }}</td>
               <td class="col-desc">{{ row.aavakDescription ?? '-' }}</td>
               <td class="col-ledger javak-start">{{ row.javakLedger ?? '-' }}</td>
               <td class="col-sub">{{ row.javakSubLedger ?? '-' }}</td>
+              <td class="col-sub">{{ row.javakSub2Ledger ?? '-' }}</td>
               <td class="col-cash">{{ row.javakCashBank ?? '-' }}</td>
               <td class="col-amt">{{ row.javakAmount != null ? (row.javakAmount | indianCurrency) : '-' }}</td>
               <td class="col-desc">{{ row.javakDescription ?? '-' }}</td>
             </tr>
           } @empty {
-            <tr class="empty-row"><td colspan="12"><mat-icon>info_outline</mat-icon>No records found.</td></tr>
+            <tr class="empty-row"><td colspan="14"><mat-icon>info_outline</mat-icon>No records found.</td></tr>
           }
         </tbody>
       </table>

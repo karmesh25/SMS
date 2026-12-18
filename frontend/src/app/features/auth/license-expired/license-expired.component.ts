@@ -11,7 +11,7 @@ import { LICENSE_EXPIRED_MESSAGE, LicenseService } from '../../../core/services/
     <div class="locked-page">
       <mat-card class="locked-card">
         <mat-icon class="lock-icon">event_busy</mat-icon>
-        <h1>License Expired</h1>
+        <h1>The licence is expire.</h1>
         <p class="message">{{ licenseService.message() || expiredMessage }}</p>
         @if (licenseService.expiryDate()) {
           <div class="expiry">

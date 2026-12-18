@@ -7,6 +7,7 @@ using ABR.Application.Interfaces;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace ABR.Api.Controllers;
 
@@ -58,8 +59,15 @@ public class DailyEntryController : ControllerBase
         if (!validation.IsValid)
             return BadRequest(ApiResponse<DailyEntryDto>.Fail("Validation failed.", validation.Errors.Select(e => e.ErrorMessage).ToList()));
 
-        var entry = await _service.CreateAsync(dto, GetUserId(), cancellationToken);
-        return Ok(ApiResponse<DailyEntryDto>.Ok(entry, "Entry created."));
+        try
+        {
+            var entry = await _service.CreateAsync(dto, GetUserId(), cancellationToken);
+            return Ok(ApiResponse<DailyEntryDto>.Ok(entry, "Entry created."));
+        }
+        catch (DbUpdateException ex)
+        {
+            return BadRequest(ApiResponse<DailyEntryDto>.Fail(SaveFailureMessage(ex)));
+        }
     }
 
     [RequirePermission(AppModules.DailyEntry, PermissionLevel.Manage)]
@@ -70,9 +78,16 @@ public class DailyEntryController : ControllerBase
         if (!validation.IsValid)
             return BadRequest(ApiResponse<DailyEntryDto>.Fail("Validation failed.", validation.Errors.Select(e => e.ErrorMessage).ToList()));
 
-        var entry = await _service.UpdateAsync(id, dto, GetUserId(), cancellationToken);
-        if (entry is null) return NotFound(ApiResponse<DailyEntryDto>.Fail("Entry not found."));
-        return Ok(ApiResponse<DailyEntryDto>.Ok(entry, "Entry updated."));
+        try
+        {
+            var entry = await _service.UpdateAsync(id, dto, GetUserId(), cancellationToken);
+            if (entry is null) return NotFound(ApiResponse<DailyEntryDto>.Fail("Entry not found."));
+            return Ok(ApiResponse<DailyEntryDto>.Ok(entry, "Entry updated."));
+        }
+        catch (DbUpdateException ex)
+        {
+            return BadRequest(ApiResponse<DailyEntryDto>.Fail(SaveFailureMessage(ex)));
+        }
     }
 
     [RequirePermission(AppModules.DailyEntry, PermissionLevel.Manage)]
@@ -175,6 +190,14 @@ public class DailyEntryController : ControllerBase
             file.ContentType,
             file.FileName,
             cancellationToken);
+    }
+
+    private static string SaveFailureMessage(DbUpdateException ex)
+    {
+        var detail = ex.InnerException?.Message ?? ex.Message;
+        if (detail.Contains("sub2_ledger_id", StringComparison.OrdinalIgnoreCase))
+            return "Could not save the daily entry because Sub-2 is optional in the app but the database column is still required. Restart the API so the schema update can apply, then try again.";
+        return "Could not save the daily entry. Check the ledger selection and try again.";
     }
 
     private Guid? GetUserId()

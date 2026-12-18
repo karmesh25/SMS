@@ -23,4 +23,10 @@ public static class DisplayAmountFormatter
     public static decimal Scale(decimal amount) => amount / 1000m;
 
     public static decimal? Scale(decimal? amount) => amount.HasValue ? amount.Value / 1000m : null;
+
+    /// <summary>Converts a sheet/display-scaled value back to stored rupees (×1000).</summary>
+    public static decimal Unscale(decimal scaledAmount) => scaledAmount * 1000m;
+
+    public static decimal? Unscale(decimal? scaledAmount) =>
+        scaledAmount.HasValue ? scaledAmount.Value * 1000m : null;
 }

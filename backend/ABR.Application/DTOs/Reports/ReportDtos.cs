@@ -25,12 +25,14 @@ public class AllEntryReportRowDto
     public DateOnly Date { get; set; }
     public string? AavakLedger { get; set; }
     public string? AavakSubLedger { get; set; }
+    public string? AavakSub2Ledger { get; set; }
     public string? AavakFlatNo { get; set; }
     public string? AavakCashBank { get; set; }
     public decimal? AavakAmount { get; set; }
     public string? AavakDescription { get; set; }
     public string? JavakLedger { get; set; }
     public string? JavakSubLedger { get; set; }
+    public string? JavakSub2Ledger { get; set; }
     public string? JavakCashBank { get; set; }
     public decimal? JavakAmount { get; set; }
     public string? JavakDescription { get; set; }
@@ -52,12 +54,20 @@ public class BalanceSheetEntryItemDto
     public string? Description { get; set; }
 }
 
+public class BalanceSheetSub2LedgerItemDto
+{
+    public Guid? Sub2LedgerId { get; set; }
+    public string LedgerName { get; set; } = string.Empty;
+    public decimal TotalAmount { get; set; }
+    public IReadOnlyList<BalanceSheetEntryItemDto> Entries { get; set; } = Array.Empty<BalanceSheetEntryItemDto>();
+}
+
 public class BalanceSheetSubLedgerItemDto
 {
     public Guid SubLedgerId { get; set; }
     public string LedgerName { get; set; } = string.Empty;
     public decimal TotalAmount { get; set; }
-    public IReadOnlyList<BalanceSheetEntryItemDto> Entries { get; set; } = Array.Empty<BalanceSheetEntryItemDto>();
+    public IReadOnlyList<BalanceSheetSub2LedgerItemDto> Sub2Ledgers { get; set; } = Array.Empty<BalanceSheetSub2LedgerItemDto>();
 }
 
 public class BalanceSheetLedgerItemDto

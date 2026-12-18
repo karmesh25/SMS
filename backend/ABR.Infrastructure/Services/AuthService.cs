@@ -97,6 +97,9 @@ public sealed class AuthService : IAuthService
 
     public async Task<LoginResponse?> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
     {
+        if (SubscriptionLicense.IsExpired)
+            throw new InvalidOperationException(SubscriptionLicense.ExpiredMessage);
+
         var stored = await _context.RefreshTokens
             .Include(rt => rt.User)
             .ThenInclude(u => u.SiteAccesses)

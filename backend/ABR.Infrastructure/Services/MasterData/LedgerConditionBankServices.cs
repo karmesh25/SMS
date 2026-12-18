@@ -1,3 +1,4 @@
+using ABR.Application.DTOs.Booking;
 using ABR.Application.DTOs.MasterData;
 using ABR.Application.Interfaces;
 using ABR.Domain.Entities;
@@ -103,11 +104,48 @@ public sealed class SubLedgerService : ISubLedgerService
     {
         var subs = await _context.SubLedgers
             .Include(s => s.Flat)
+            .Include(s => s.MainLedger)
             .Where(s => s.MainLedgerId == mainLedgerId)
             .OrderBy(s => s.LedgerName)
             .ToListAsync(cancellationToken);
 
         return subs.Select(Map).ToList();
+    }
+
+    public async Task<PagedResultDto<SubLedgerDto>> GetBySiteAsync(
+        Guid siteId,
+        Guid? mainLedgerId = null,
+        int page = 1,
+        int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 25;
+
+        var query = _context.SubLedgers
+            .AsNoTracking()
+            .Include(s => s.Flat)
+            .Include(s => s.MainLedger)
+            .Where(s => s.MainLedger.SiteId == siteId);
+
+        if (mainLedgerId.HasValue)
+            query = query.Where(s => s.MainLedgerId == mainLedgerId.Value);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(s => s.MainLedger.LedgerName)
+            .ThenBy(s => s.LedgerName)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResultDto<SubLedgerDto>
+        {
+            Items = items.Select(Map).ToList(),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
     }
 
     public async Task<IReadOnlyList<SubLedgerDto>> SearchByFlatNoAsync(Guid siteId, string flatNo, CancellationToken cancellationToken = default)
@@ -133,17 +171,29 @@ public sealed class SubLedgerService : ISubLedgerService
         _context.SubLedgers.Add(sub);
         await _context.SaveChangesAsync(cancellationToken);
 
+        _context.Sub2Ledgers.Add(new Sub2Ledger
+        {
+            SubLedgerId = sub.Id,
+            LedgerName = "General"
+        });
+        await _context.SaveChangesAsync(cancellationToken);
+
         if (dto.FlatId.HasValue)
         {
             sub.Flat = await _context.Flats.FindAsync([dto.FlatId.Value], cancellationToken);
         }
 
+        sub.MainLedger = await _context.MainLedgers.FindAsync([dto.MainLedgerId], cancellationToken)
+            ?? throw new KeyNotFoundException("Main ledger not found.");
         return Map(sub);
     }
 
     public async Task<SubLedgerDto?> UpdateAsync(Guid id, CreateSubLedgerDto dto, CancellationToken cancellationToken = default)
     {
-        var sub = await _context.SubLedgers.Include(s => s.Flat).FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+        var sub = await _context.SubLedgers
+            .Include(s => s.Flat)
+            .Include(s => s.MainLedger)
+            .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
         if (sub is null) return null;
 
         sub.LedgerName = dto.LedgerName;
@@ -161,6 +211,15 @@ public sealed class SubLedgerService : ISubLedgerService
             throw new InvalidOperationException("Cannot delete sub ledger with daily entries.");
         if (await _context.Bookings.AnyAsync(b => b.MemberSubLedgerId == id, cancellationToken))
             throw new InvalidOperationException("Cannot delete sub ledger linked to bookings.");
+        if (await _context.Sub2Ledgers.AnyAsync(s => s.SubLedgerId == id && s.LedgerName != "General", cancellationToken))
+            throw new InvalidOperationException("Cannot delete sub ledger with sub-2 ledgers. Delete sub-2 ledgers first.");
+
+        var generalSub2Ids = await _context.Sub2Ledgers
+            .Where(s => s.SubLedgerId == id)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+        if (await _context.DailyEntries.AnyAsync(e => e.Sub2LedgerId.HasValue && generalSub2Ids.Contains(e.Sub2LedgerId.Value) && !e.IsDeleted, cancellationToken))
+            throw new InvalidOperationException("Cannot delete sub ledger with daily entries.");
 
         _context.SubLedgers.Remove(sub);
         await _context.SaveChangesAsync(cancellationToken);
@@ -171,9 +230,137 @@ public sealed class SubLedgerService : ISubLedgerService
     {
         Id = s.Id,
         MainLedgerId = s.MainLedgerId,
+        MainLedgerName = s.MainLedger?.LedgerName ?? string.Empty,
         LedgerName = s.LedgerName,
         FlatId = s.FlatId,
         FlatNo = s.Flat?.FlatNo
+    };
+}
+
+public sealed class Sub2LedgerService : ISub2LedgerService
+{
+    private readonly AbrDbContext _context;
+
+    public Sub2LedgerService(AbrDbContext context) => _context = context;
+
+    public async Task<IReadOnlyList<Sub2LedgerDto>> GetBySubLedgerAsync(Guid subLedgerId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Sub2Ledgers
+            .AsNoTracking()
+            .Where(s => s.SubLedgerId == subLedgerId)
+            .OrderBy(s => s.LedgerName)
+            .Select(s => new Sub2LedgerDto
+            {
+                Id = s.Id,
+                SubLedgerId = s.SubLedgerId,
+                SubLedgerName = s.SubLedger.LedgerName,
+                MainLedgerId = s.SubLedger.MainLedgerId,
+                MainLedgerName = s.SubLedger.MainLedger.LedgerName,
+                LedgerName = s.LedgerName
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<PagedResultDto<Sub2LedgerDto>> GetBySiteAsync(
+        Guid siteId,
+        Guid? mainLedgerId = null,
+        Guid? subLedgerId = null,
+        int page = 1,
+        int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 25;
+
+        var query = _context.Sub2Ledgers
+            .AsNoTracking()
+            .Where(s => s.SubLedger.MainLedger.SiteId == siteId);
+
+        if (mainLedgerId.HasValue)
+            query = query.Where(s => s.SubLedger.MainLedgerId == mainLedgerId.Value);
+        if (subLedgerId.HasValue)
+            query = query.Where(s => s.SubLedgerId == subLedgerId.Value);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(s => s.SubLedger.MainLedger.LedgerName)
+            .ThenBy(s => s.SubLedger.LedgerName)
+            .ThenBy(s => s.LedgerName)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(s => new Sub2LedgerDto
+            {
+                Id = s.Id,
+                SubLedgerId = s.SubLedgerId,
+                SubLedgerName = s.SubLedger.LedgerName,
+                MainLedgerId = s.SubLedger.MainLedgerId,
+                MainLedgerName = s.SubLedger.MainLedger.LedgerName,
+                LedgerName = s.LedgerName
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PagedResultDto<Sub2LedgerDto>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+    }
+
+    public async Task<Sub2LedgerDto> CreateAsync(CreateSub2LedgerDto dto, CancellationToken cancellationToken = default)
+    {
+        var sub = await _context.SubLedgers
+            .Include(s => s.MainLedger)
+            .FirstOrDefaultAsync(s => s.Id == dto.SubLedgerId, cancellationToken);
+        if (sub is null)
+            throw new KeyNotFoundException("Sub ledger not found.");
+
+        var sub2 = new Sub2Ledger
+        {
+            SubLedgerId = dto.SubLedgerId,
+            LedgerName = dto.LedgerName.Trim()
+        };
+        _context.Sub2Ledgers.Add(sub2);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Map(sub2, sub);
+    }
+
+    public async Task<Sub2LedgerDto?> UpdateAsync(Guid id, CreateSub2LedgerDto dto, CancellationToken cancellationToken = default)
+    {
+        var sub2 = await _context.Sub2Ledgers
+            .Include(s => s.SubLedger)
+            .ThenInclude(s => s.MainLedger)
+            .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+        if (sub2 is null) return null;
+
+        sub2.LedgerName = dto.LedgerName.Trim();
+        await _context.SaveChangesAsync(cancellationToken);
+        return Map(sub2, sub2.SubLedger);
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var sub2 = await _context.Sub2Ledgers.FindAsync([id], cancellationToken);
+        if (sub2 is null) return false;
+
+        if (await _context.DailyEntries.AnyAsync(e => e.Sub2LedgerId == id && !e.IsDeleted, cancellationToken))
+            throw new InvalidOperationException("Cannot delete sub-2 ledger with daily entries.");
+
+        _context.Sub2Ledgers.Remove(sub2);
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private static Sub2LedgerDto Map(Sub2Ledger sub2, SubLedger sub) => new()
+    {
+        Id = sub2.Id,
+        SubLedgerId = sub2.SubLedgerId,
+        SubLedgerName = sub.LedgerName,
+        MainLedgerId = sub.MainLedgerId,
+        MainLedgerName = sub.MainLedger?.LedgerName ?? string.Empty,
+        LedgerName = sub2.LedgerName
     };
 }
 

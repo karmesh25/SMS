@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, effect, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -23,11 +24,17 @@ interface EntryItem {
   cashBank: string;
   description?: string;
 }
+interface Sub2LedgerItem {
+  sub2LedgerId: string | null;
+  ledgerName: string;
+  totalAmount: number;
+  entries: EntryItem[];
+}
 interface SubLedgerItem {
   subLedgerId: string;
   ledgerName: string;
   totalAmount: number;
-  entries: EntryItem[];
+  sub2Ledgers: Sub2LedgerItem[];
 }
 interface LedgerItem {
   mainLedgerId: string;
@@ -49,7 +56,7 @@ interface BalanceSheetData {
 @Component({
   selector: 'app-balance-sheet',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, PageHeaderComponent, IndianCurrencyPipe, AppDatePipe, ReportExportButtonsComponent, ModuleSubnavComponent],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, PageHeaderComponent, IndianCurrencyPipe, AppDatePipe, ReportExportButtonsComponent, ModuleSubnavComponent],
   template: `
     <div class="report-container">
       <div class="no-print">
@@ -82,107 +89,13 @@ interface BalanceSheetData {
           <section>
             <h3 class="aavak-header">Aavak</h3>
             <div class="abr-table-card">
-              <table class="bs-table">
-                <tr><th class="expand-col"></th><th>Ledger</th><th class="amt-col">Total</th></tr>
-                @for (item of data.aavakItems; track item.mainLedgerId) {
-                  <tr class="main-row">
-                    <td class="expand-col">
-                      <button mat-icon-button type="button" class="expand-btn" (click)="toggleExpand('aavak', item.mainLedgerId)" [attr.aria-label]="isExpanded('aavak', item.mainLedgerId) ? 'Collapse' : 'Expand'">
-                        <mat-icon>{{ isExpanded('aavak', item.mainLedgerId) ? 'remove' : 'add' }}</mat-icon>
-                      </button>
-                    </td>
-                    <td>{{ item.ledgerName }}</td>
-                    <td class="amt-col">{{ item.totalAmount | indianCurrency }}</td>
-                  </tr>
-                  @if (isExpanded('aavak', item.mainLedgerId)) {
-                    @for (sub of item.subLedgers; track sub.subLedgerId) {
-                      <tr class="sub-row">
-                        <td class="expand-col">
-                          <button mat-icon-button type="button" class="expand-btn" (click)="toggleExpand('aavak', item.mainLedgerId, sub.subLedgerId)" [attr.aria-label]="isExpanded('aavak', item.mainLedgerId, sub.subLedgerId) ? 'Collapse entries' : 'Expand entries'">
-                            <mat-icon>{{ isExpanded('aavak', item.mainLedgerId, sub.subLedgerId) ? 'remove' : 'add' }}</mat-icon>
-                          </button>
-                        </td>
-                        <td class="sub-ledger">{{ sub.ledgerName }}</td>
-                        <td class="amt-col">{{ sub.totalAmount | indianCurrency }}</td>
-                      </tr>
-                      @if (isExpanded('aavak', item.mainLedgerId, sub.subLedgerId)) {
-                        <tr class="entry-header-row">
-                          <td class="expand-col"></td>
-                          <td colspan="2">
-                            <table class="entry-table">
-                              <tr><th>Date</th><th>Cash/Bank</th><th class="amt-col">Amount</th><th>Description</th></tr>
-                              @for (entry of sub.entries; track $index) {
-                                <tr>
-                                  <td class="nowrap">{{ entry.entryDate | appDate }}</td>
-                                  <td class="nowrap">{{ entry.cashBank || '-' }}</td>
-                                  <td class="amt-col">{{ entry.amount | indianCurrency }}</td>
-                                  <td class="desc-cell">{{ entry.description || '-' }}</td>
-                                </tr>
-                              } @empty {
-                                <tr><td colspan="4">No entries</td></tr>
-                              }
-                            </table>
-                          </td>
-                        </tr>
-                      }
-                    }
-                  }
-                }
-                <tr><th class="expand-col"></th><th>Total</th><th class="amt-col">{{ data.totalAavak | indianCurrency }}</th></tr>
-              </table>
+              <ng-container *ngTemplateOutlet="sideTable; context: { side: 'aavak', items: data.aavakItems, total: data.totalAavak }" />
             </div>
           </section>
           <section>
             <h3 class="javak-header">Javak</h3>
             <div class="abr-table-card">
-              <table class="bs-table">
-                <tr><th class="expand-col"></th><th>Ledger</th><th class="amt-col">Total</th></tr>
-                @for (item of data.javakItems; track item.mainLedgerId) {
-                  <tr class="main-row">
-                    <td class="expand-col">
-                      <button mat-icon-button type="button" class="expand-btn" (click)="toggleExpand('javak', item.mainLedgerId)" [attr.aria-label]="isExpanded('javak', item.mainLedgerId) ? 'Collapse' : 'Expand'">
-                        <mat-icon>{{ isExpanded('javak', item.mainLedgerId) ? 'remove' : 'add' }}</mat-icon>
-                      </button>
-                    </td>
-                    <td>{{ item.ledgerName }}</td>
-                    <td class="amt-col">{{ item.totalAmount | indianCurrency }}</td>
-                  </tr>
-                  @if (isExpanded('javak', item.mainLedgerId)) {
-                    @for (sub of item.subLedgers; track sub.subLedgerId) {
-                      <tr class="sub-row">
-                        <td class="expand-col">
-                          <button mat-icon-button type="button" class="expand-btn" (click)="toggleExpand('javak', item.mainLedgerId, sub.subLedgerId)" [attr.aria-label]="isExpanded('javak', item.mainLedgerId, sub.subLedgerId) ? 'Collapse entries' : 'Expand entries'">
-                            <mat-icon>{{ isExpanded('javak', item.mainLedgerId, sub.subLedgerId) ? 'remove' : 'add' }}</mat-icon>
-                          </button>
-                        </td>
-                        <td class="sub-ledger">{{ sub.ledgerName }}</td>
-                        <td class="amt-col">{{ sub.totalAmount | indianCurrency }}</td>
-                      </tr>
-                      @if (isExpanded('javak', item.mainLedgerId, sub.subLedgerId)) {
-                        <tr class="entry-header-row">
-                          <td class="expand-col"></td>
-                          <td colspan="2">
-                            <table class="entry-table">
-                              <tr><th>Date</th><th>Cash/Bank</th><th class="amt-col">Amount</th><th>Description</th></tr>
-                              @for (entry of sub.entries; track $index) {
-                                <tr>
-                                  <td class="nowrap">{{ entry.entryDate | appDate }}</td>
-                                  <td class="nowrap">{{ entry.cashBank || '-' }}</td>
-                                  <td class="amt-col">{{ entry.amount | indianCurrency }}</td>
-                                  <td class="desc-cell">{{ entry.description || '-' }}</td>
-                                </tr>
-                              } @empty {
-                                <tr><td colspan="4">No entries</td></tr>
-                              }
-                            </table>
-                          </td>
-                        </tr>
-                      }
-                    }
-                  }
-                }
-                <tr><th class="expand-col"></th><th>Total</th><th class="amt-col">{{ data.totalJavak | indianCurrency }}</th></tr>
-              </table>
+              <ng-container *ngTemplateOutlet="sideTable; context: { side: 'javak', items: data.javakItems, total: data.totalJavak }" />
             </div>
           </section>
         </div>
@@ -191,6 +104,70 @@ interface BalanceSheetData {
         </p>
       }
     </div>
+
+    <ng-template #sideTable let-side="side" let-items="items" let-total="total">
+      <table class="bs-table">
+        <tr><th class="expand-col"></th><th>Ledger</th><th class="amt-col">Total</th></tr>
+        @for (item of items; track item.mainLedgerId) {
+          <tr class="main-row">
+            <td class="expand-col">
+              <button mat-icon-button type="button" class="expand-btn" (click)="toggleExpand(side, item.mainLedgerId)">
+                <mat-icon>{{ isExpanded(side, item.mainLedgerId) ? 'remove' : 'add' }}</mat-icon>
+              </button>
+            </td>
+            <td>{{ item.ledgerName }}</td>
+            <td class="amt-col">{{ item.totalAmount | indianCurrency }}</td>
+          </tr>
+          @if (isExpanded(side, item.mainLedgerId)) {
+            @for (sub of item.subLedgers; track sub.subLedgerId) {
+              <tr class="sub-row">
+                <td class="expand-col">
+                  <button mat-icon-button type="button" class="expand-btn" (click)="toggleExpand(side, item.mainLedgerId, sub.subLedgerId)">
+                    <mat-icon>{{ isExpanded(side, item.mainLedgerId, sub.subLedgerId) ? 'remove' : 'add' }}</mat-icon>
+                  </button>
+                </td>
+                <td class="sub-ledger">{{ sub.ledgerName }}</td>
+                <td class="amt-col">{{ sub.totalAmount | indianCurrency }}</td>
+              </tr>
+              @if (isExpanded(side, item.mainLedgerId, sub.subLedgerId)) {
+                @for (sub2 of sub.sub2Ledgers; track trackSub2($index, sub2)) {
+                  <tr class="sub2-row">
+                    <td class="expand-col">
+                      <button mat-icon-button type="button" class="expand-btn" (click)="toggleExpand(side, item.mainLedgerId, sub.subLedgerId, sub2.sub2LedgerId)">
+                        <mat-icon>{{ isExpanded(side, item.mainLedgerId, sub.subLedgerId, sub2.sub2LedgerId) ? 'remove' : 'add' }}</mat-icon>
+                      </button>
+                    </td>
+                    <td class="sub2-ledger">{{ sub2.ledgerName }}</td>
+                    <td class="amt-col">{{ sub2.totalAmount | indianCurrency }}</td>
+                  </tr>
+                  @if (isExpanded(side, item.mainLedgerId, sub.subLedgerId, sub2.sub2LedgerId)) {
+                    <tr class="entry-header-row">
+                      <td class="expand-col"></td>
+                      <td colspan="2">
+                        <table class="entry-table">
+                          <tr><th>Date</th><th>Cash/Bank</th><th class="amt-col">Amount</th><th>Description</th></tr>
+                          @for (entry of sub2.entries; track $index) {
+                            <tr>
+                              <td class="nowrap">{{ entry.entryDate | appDate }}</td>
+                              <td class="nowrap">{{ entry.cashBank || '-' }}</td>
+                              <td class="amt-col">{{ entry.amount | indianCurrency }}</td>
+                              <td class="desc-cell">{{ entry.description || '-' }}</td>
+                            </tr>
+                          } @empty {
+                            <tr><td colspan="4">No entries</td></tr>
+                          }
+                        </table>
+                      </td>
+                    </tr>
+                  }
+                }
+              }
+            }
+          }
+        }
+        <tr><th class="expand-col"></th><th>Total</th><th class="amt-col">{{ total | indianCurrency }}</th></tr>
+      </table>
+    </ng-template>
   `,
   styleUrls: ['../report-shared.scss'],
   styles: [`
@@ -205,6 +182,8 @@ interface BalanceSheetData {
     .amt-col { text-align: right; white-space: nowrap; }
     .sub-row td { font-size: 0.9em; color: var(--abr-text-muted, #666); }
     .sub-ledger { padding-left: 0.5rem !important; }
+    .sub2-row td { font-size: 0.85em; color: var(--abr-text-muted, #666); }
+    .sub2-ledger { padding-left: 1.25rem !important; }
     .entry-table { width: 100%; border-collapse: collapse; margin: 0.15rem 0; }
     .entry-table th, .entry-table td { border: 1px solid var(--abr-border); padding: 0.25rem 0.4rem; font-size: 0.8em; }
     .entry-table th { background: var(--abr-surface-2); font-weight: 600; }
@@ -252,7 +231,7 @@ export class BalanceSheetComponent implements OnInit {
 
   search(): void {
     if (!this.siteId) return;
-    this.expandedKeys.clear();
+    this.expandedKeys = new Set();
     const raw = this.form.getRawValue();
     const params: Record<string, string | number | boolean> = { siteId: this.siteId };
     if (raw.dateFrom) params['dateFrom'] = raw.dateFrom;
@@ -263,16 +242,23 @@ export class BalanceSheetComponent implements OnInit {
     });
   }
 
-  expandKey(side: 'aavak' | 'javak', mainLedgerId: string, subLedgerId?: string): string {
-    return subLedgerId ? `${side}:${mainLedgerId}:${subLedgerId}` : `${side}:${mainLedgerId}`;
+  trackSub2(index: number, sub2: Sub2LedgerItem): string {
+    return sub2.sub2LedgerId ?? `none-${index}-${sub2.ledgerName}`;
   }
 
-  isExpanded(side: 'aavak' | 'javak', mainLedgerId: string, subLedgerId?: string): boolean {
-    return this.expandedKeys.has(this.expandKey(side, mainLedgerId, subLedgerId));
+  expandKey(side: string, mainLedgerId: string, subLedgerId?: string, sub2LedgerId?: string | null): string {
+    if (sub2LedgerId !== undefined && sub2LedgerId !== null) return `${side}:${mainLedgerId}:${subLedgerId}:${sub2LedgerId}`;
+    if (sub2LedgerId === null) return `${side}:${mainLedgerId}:${subLedgerId}:none`;
+    if (subLedgerId) return `${side}:${mainLedgerId}:${subLedgerId}`;
+    return `${side}:${mainLedgerId}`;
   }
 
-  toggleExpand(side: 'aavak' | 'javak', mainLedgerId: string, subLedgerId?: string): void {
-    const key = this.expandKey(side, mainLedgerId, subLedgerId);
+  isExpanded(side: string, mainLedgerId: string, subLedgerId?: string, sub2LedgerId?: string | null): boolean {
+    return this.expandedKeys.has(this.expandKey(side, mainLedgerId, subLedgerId, sub2LedgerId));
+  }
+
+  toggleExpand(side: string, mainLedgerId: string, subLedgerId?: string, sub2LedgerId?: string | null): void {
+    const key = this.expandKey(side, mainLedgerId, subLedgerId, sub2LedgerId);
     const next = new Set(this.expandedKeys);
     if (next.has(key)) next.delete(key);
     else next.add(key);

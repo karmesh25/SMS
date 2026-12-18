@@ -22,6 +22,7 @@ USB FOLDER LAYOUT (numbered in the order you run them)
   06_DAILY_BACKUP.bat        - Encrypted database backup to backup\ folder
   07_RESTORE_BACKUP.bat      - Restore an encrypted backup
   08_UPGRADE_SECURITY.bat    - Upgrade an old USB that has no encrypted secrets
+  09_APPLY_APP_UPDATE.bat    - Update an already-installed USB without wiping data
   CLIENT_SETUP_AND_START.txt - This file
 
   api\           - Application (ABR.Api.exe + wwwroot UI)
@@ -183,8 +184,27 @@ PART 3 - CLIENT: Daily use
 
 
 ================================================================================
+PART 4 - CLIENT: Apply a later software patch (USB already installed)
+================================================================================
+
+Use this when ABR is already running on the client USB and you received a patch.
+
+  1. Double-click 05_STOP.bat
+  2. Optional: 06_DAILY_BACKUP.bat
+  3. Extract the patch zip to a folder on the PC (not over db\data)
+  4. In that extracted folder, double-click 09_APPLY_APP_UPDATE.bat
+  5. Double-click 01_VALIDATE_PACKAGE.bat on the USB
+  6. Double-click 04_START.bat and login as usual
+
+Do not format the USB and do not run 02_SETUP_FIRST_RUN.bat again.
+Client data, master password, device licence, backups, and exports are kept.
+The API applies any new database updates automatically on start.
+
+
+================================================================================
 TROUBLESHOOTING
 ================================================================================
+
 
   "Portable PostgreSQL not found"
     -> db\bin\ folder is missing PostgreSQL files. Contact your vendor.

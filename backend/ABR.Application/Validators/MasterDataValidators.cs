@@ -60,6 +60,15 @@ public class CreateSubLedgerDtoValidator : AbstractValidator<CreateSubLedgerDto>
     }
 }
 
+public class CreateSub2LedgerDtoValidator : AbstractValidator<CreateSub2LedgerDto>
+{
+    public CreateSub2LedgerDtoValidator()
+    {
+        RuleFor(x => x.SubLedgerId).NotEmpty();
+        RuleFor(x => x.LedgerName).NotEmpty().MaximumLength(200);
+    }
+}
+
 public class CreateConditionDtoValidator : AbstractValidator<CreateConditionDto>
 {
     public CreateConditionDtoValidator()

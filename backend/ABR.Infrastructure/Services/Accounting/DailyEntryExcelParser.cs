@@ -11,6 +11,7 @@ internal sealed class ParsedDailyEntryImportRow
     public string EntryType { get; set; } = string.Empty;
     public string MainLedgerName { get; set; } = string.Empty;
     public string SubLedgerName { get; set; } = string.Empty;
+    public string Sub2LedgerName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public decimal Amount { get; set; }
 }
@@ -19,7 +20,7 @@ internal static class DailyEntryExcelParser
 {
     private static readonly string[] RequiredHeaders =
     [
-        "DATE", "A/J", "MAIN", "SUB", "REMARK", "CR", "DR"
+        "DATE", "MAIN", "SUB", "SUB-2", "REMARK", "CREDIT", "DEBIT"
     ];
 
     public static (IReadOnlyList<ParsedDailyEntryImportRow> ValidRows, IReadOnlyList<(int RowNumber, string Message)> RowErrors)
@@ -43,6 +44,12 @@ internal static class DailyEntryExcelParser
             if (IsEmptyRow(ws, row, headerMap))
                 continue;
 
+            // Skip label/spacer rows with no CREDIT or DEBIT amount
+            var creditPreview = ParseAmount(ws.Cell(row, headerMap["CREDIT"]));
+            var debitPreview = ParseAmount(ws.Cell(row, headerMap["DEBIT"]));
+            if (creditPreview <= 0 && debitPreview <= 0)
+                continue;
+
             var rowResult = ParseDataRow(ws, row, headerMap);
             if (rowResult.Error is not null)
                 errors.Add((row, rowResult.Error));
@@ -61,28 +68,31 @@ internal static class DailyEntryExcelParser
         using var workbook = new XLWorkbook();
         var ws = workbook.Worksheets.Add("Import");
         ws.Cell(1, 1).Value = "Daily Entry Import Template";
-        ws.Range(1, 1, 1, 7).Merge().Style.Font.SetBold();
+        ws.Range(1, 1, 1, 8).Merge().Style.Font.SetBold();
 
-        for (var i = 0; i < RequiredHeaders.Length; i++)
-            ws.Cell(2, i + 1).Value = RequiredHeaders[i];
+        var headers = new[] { "DATE", "MAIN", "SUB", "SUB-2", "REMARK", "CREDIT", "DEBIT", "BALANCE" };
+        for (var i = 0; i < headers.Length; i++)
+            ws.Cell(2, i + 1).Value = headers[i];
 
         StyleHeaderRow(ws, 2);
 
-        ws.Cell(3, 1).Value = "01-02-2026";
-        ws.Cell(3, 2).Value = "A";
-        ws.Cell(3, 3).Value = "UNN";
-        ws.Cell(3, 4).Value = "PARTH";
+        // DEBIT = Aavak (receipt)
+        ws.Cell(3, 1).Value = "01-Feb-26";
+        ws.Cell(3, 2).Value = "UNN";
+        ws.Cell(3, 3).Value = "PARTH";
+        ws.Cell(3, 4).Value = "General";
         ws.Cell(3, 5).Value = "1 ST INS PETE";
-        ws.Cell(3, 6).Value = 100.000m;
-        ws.Cell(3, 7).Value = string.Empty;
+        ws.Cell(3, 6).Value = string.Empty;
+        ws.Cell(3, 7).Value = 100.000m;
 
-        ws.Cell(4, 1).Value = "01-02-2026";
-        ws.Cell(4, 2).Value = "J";
-        ws.Cell(4, 3).Value = "INT";
-        ws.Cell(4, 4).Value = "PARTH";
+        // CREDIT = Javak (payment)
+        ws.Cell(4, 1).Value = "01-Feb-26";
+        ws.Cell(4, 2).Value = "INT";
+        ws.Cell(4, 3).Value = "PARTH";
+        ws.Cell(4, 4).Value = "General";
         ws.Cell(4, 5).Value = "1% 6 MONTH MATE";
-        ws.Cell(4, 6).Value = string.Empty;
-        ws.Cell(4, 7).Value = 100.000m;
+        ws.Cell(4, 6).Value = 100.000m;
+        ws.Cell(4, 7).Value = string.Empty;
 
         ws.Columns().AdjustToContents();
         using var ms = new MemoryStream();
@@ -94,7 +104,7 @@ internal static class DailyEntryExcelParser
     {
         using var workbook = new XLWorkbook();
         var ws = workbook.Worksheets.Add("Ledger");
-        var headers = new[] { "DATE", "A/J", "MAIN", "SUB", "REMARK", "CR", "DR", "BAL" };
+        var headers = new[] { "DATE", "MAIN", "SUB", "SUB-2", "REMARK", "CREDIT", "DEBIT", "BALANCE" };
         for (var i = 0; i < headers.Length; i++)
             ws.Cell(1, i + 1).Value = headers[i];
         StyleHeaderRow(ws, 1);
@@ -103,17 +113,18 @@ internal static class DailyEntryExcelParser
         decimal balance = 0;
         foreach (var row in rows)
         {
-            var cr = row.EntryType == "aavak" ? row.Amount : 0m;
-            var dr = row.EntryType == "javak" ? row.Amount : 0m;
-            balance += cr - dr;
+            // DEBIT = aavak (receipt), CREDIT = javak (payment)
+            var debit = row.EntryType == "aavak" ? row.Amount : 0m;
+            var credit = row.EntryType == "javak" ? row.Amount : 0m;
+            balance += debit - credit;
 
-            ws.Cell(rowNum, 1).Value = row.EntryDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
-            ws.Cell(rowNum, 2).Value = row.EntryType == "aavak" ? "A" : "J";
-            ws.Cell(rowNum, 3).Value = row.MainLedgerName;
-            ws.Cell(rowNum, 4).Value = row.SubLedgerName;
+            ws.Cell(rowNum, 1).Value = row.EntryDate.ToString("dd-MMM-yy", CultureInfo.InvariantCulture);
+            ws.Cell(rowNum, 2).Value = row.MainLedgerName;
+            ws.Cell(rowNum, 3).Value = row.SubLedgerName;
+            ws.Cell(rowNum, 4).Value = row.Sub2LedgerName;
             ws.Cell(rowNum, 5).Value = row.Description ?? string.Empty;
-            ws.Cell(rowNum, 6).Value = cr > 0 ? DisplayAmountFormatter.Scale(cr) : string.Empty;
-            ws.Cell(rowNum, 7).Value = dr > 0 ? DisplayAmountFormatter.Scale(dr) : string.Empty;
+            ws.Cell(rowNum, 6).Value = credit > 0 ? DisplayAmountFormatter.Scale(credit) : string.Empty;
+            ws.Cell(rowNum, 7).Value = debit > 0 ? DisplayAmountFormatter.Scale(debit) : string.Empty;
             ws.Cell(rowNum, 8).Value = DisplayAmountFormatter.Scale(balance);
             ws.Cell(rowNum, 6).Style.NumberFormat.Format = "0.#####";
             ws.Cell(rowNum, 7).Style.NumberFormat.Format = "0.#####";
@@ -143,10 +154,10 @@ internal static class DailyEntryExcelParser
     private static Dictionary<string, int> BuildHeaderMap(IXLWorksheet ws, int headerRow)
     {
         var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var lastCol = ws.LastColumnUsed()?.ColumnNumber() ?? 10;
+        var lastCol = ws.LastColumnUsed()?.ColumnNumber() ?? 12;
         for (var col = 1; col <= lastCol; col++)
         {
-            var header = ws.Cell(headerRow, col).GetString().Trim();
+            var header = NormalizeHeader(ws.Cell(headerRow, col).GetString());
             if (string.IsNullOrWhiteSpace(header))
                 continue;
             map[header] = col;
@@ -155,25 +166,28 @@ internal static class DailyEntryExcelParser
         return map;
     }
 
+    private static string NormalizeHeader(string header)
+    {
+        var h = header.Trim();
+        if (string.Equals(h, "SUB2", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(h, "SUB 2", StringComparison.OrdinalIgnoreCase))
+            return "SUB-2";
+        if (string.Equals(h, "CR", StringComparison.OrdinalIgnoreCase))
+            return "CREDIT";
+        if (string.Equals(h, "DR", StringComparison.OrdinalIgnoreCase))
+            return "DEBIT";
+        return h;
+    }
+
     private static void ValidateHeaders(Dictionary<string, int> headerMap)
     {
         if (headerMap.ContainsKey("CLOSE"))
-            throw new InvalidOperationException("CLOSE column is no longer supported. Remove it and use: DATE, A/J, MAIN, SUB, REMARK, CR, DR.");
+            throw new InvalidOperationException("CLOSE column is no longer supported. Use: DATE, MAIN, SUB, SUB-2, REMARK, CREDIT, DEBIT.");
 
         foreach (var required in RequiredHeaders)
         {
             if (!headerMap.ContainsKey(required))
                 throw new InvalidOperationException($"Missing required column: {required}.");
-        }
-
-        for (var i = 0; i < RequiredHeaders.Length; i++)
-        {
-            if (!headerMap.TryGetValue(RequiredHeaders[i], out var col) || col != i + 1)
-            {
-                // Allow BAL after DR but required headers must exist in order for first 7 columns
-                // Relaxed: only check presence, not strict order except DATE must be col A
-                break;
-            }
         }
 
         if (!headerMap.TryGetValue("DATE", out var dateCol) || dateCol != 1)
@@ -200,15 +214,6 @@ internal static class DailyEntryExcelParser
         if (!TryParseDate(ws.Cell(row, headerMap["DATE"]), out var entryDate))
             return (null, "Invalid DATE.");
 
-        var aj = ws.Cell(row, headerMap["A/J"]).GetString().Trim();
-        string entryType;
-        if (string.Equals(aj, "A", StringComparison.OrdinalIgnoreCase))
-            entryType = "aavak";
-        else if (string.Equals(aj, "J", StringComparison.OrdinalIgnoreCase))
-            entryType = "javak";
-        else
-            return (null, "A/J must be A or J.");
-
         var main = ws.Cell(row, headerMap["MAIN"]).GetString().Trim();
         if (string.IsNullOrWhiteSpace(main))
             return (null, "MAIN is required.");
@@ -217,21 +222,35 @@ internal static class DailyEntryExcelParser
         if (string.IsNullOrWhiteSpace(sub))
             sub = "General";
 
+        // Blank SUB-2 is allowed (optional); do not default to General
+        var sub2 = ws.Cell(row, headerMap["SUB-2"]).GetString().Trim();
+
         var remark = ws.Cell(row, headerMap["REMARK"]).GetString().Trim();
         if (remark.Length > 200)
-            return (null, "REMARK must be 200 characters or fewer.");
+            remark = remark[..200];
 
-        var cr = ParseAmount(ws.Cell(row, headerMap["CR"]));
-        var dr = ParseAmount(ws.Cell(row, headerMap["DR"]));
+        var credit = ParseAmount(ws.Cell(row, headerMap["CREDIT"]));
+        var debit = ParseAmount(ws.Cell(row, headerMap["DEBIT"]));
 
-        if (cr > 0 && dr > 0)
-            return (null, "Only one of CR or DR may have a value.");
-        if (cr <= 0 && dr <= 0)
-            return (null, "Either CR or DR must be greater than zero.");
+        if (credit > 0 && debit > 0)
+            return (null, "Only one of CREDIT or DEBIT may have a value.");
+        if (credit <= 0 && debit <= 0)
+            return (null, "Either CREDIT or DEBIT must be greater than zero.");
 
-        var amount = entryType == "aavak" ? cr : dr;
-        if (amount <= 0)
-            return (null, "Amount must be greater than zero.");
+        // CREDIT = javak (payment), DEBIT = aavak (receipt)
+        // Sheet amounts are display-scaled (÷1000); store full rupees.
+        string entryType;
+        decimal scaledAmount;
+        if (debit > 0)
+        {
+            entryType = "aavak";
+            scaledAmount = debit;
+        }
+        else
+        {
+            entryType = "javak";
+            scaledAmount = credit;
+        }
 
         return (new ParsedDailyEntryImportRow
         {
@@ -240,8 +259,9 @@ internal static class DailyEntryExcelParser
             EntryType = entryType,
             MainLedgerName = main,
             SubLedgerName = sub,
+            Sub2LedgerName = sub2,
             Description = string.IsNullOrWhiteSpace(remark) ? null : remark,
-            Amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero)
+            Amount = Math.Round(DisplayAmountFormatter.Unscale(scaledAmount), 2, MidpointRounding.AwayFromZero)
         }, null);
     }
 
@@ -250,6 +270,12 @@ internal static class DailyEntryExcelParser
         if (cell.DataType == XLDataType.DateTime)
         {
             date = DateOnly.FromDateTime(cell.GetDateTime());
+            return true;
+        }
+
+        if (cell.TryGetValue<DateTime>(out var dt))
+        {
+            date = DateOnly.FromDateTime(dt);
             return true;
         }
 
@@ -266,13 +292,47 @@ internal static class DailyEntryExcelParser
             }
         }
 
-        var text = cell.GetString().Trim();
-        if (DateOnly.TryParseExact(text, "dd-MM-yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-            return true;
-        if (DateOnly.TryParseExact(text, "d-M-yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-            return true;
-        if (DateOnly.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-            return true;
+        var candidates = new[]
+        {
+            cell.GetString().Trim(),
+            cell.GetFormattedString().Trim()
+        };
+
+        string[] formats =
+        [
+            "dd-MMM-yy", "d-MMM-yy", "dd-MMM-yyyy", "d-MMM-yyyy",
+            "dd-MM-yyyy", "d-M-yyyy", "dd/MM/yyyy", "d/M/yyyy",
+            "dd/MM/yy", "d/M/yy", "dd-MM-yy", "d-M-yy",
+            "dd.MM.yyyy", "d.M.yyyy", "dd.MM.yy", "d.M.yy",
+            "yyyy-MM-dd", "yyyy/MM/dd",
+            "MM/dd/yyyy", "M/d/yyyy", "MM/dd/yy", "M/d/yy"
+        ];
+
+        var cultures = new[]
+        {
+            CultureInfo.InvariantCulture,
+            CultureInfo.GetCultureInfo("en-IN"),
+            CultureInfo.GetCultureInfo("en-GB")
+        };
+
+        foreach (var text in candidates)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                continue;
+
+            foreach (var culture in cultures)
+            {
+                if (DateOnly.TryParseExact(text, formats, culture, DateTimeStyles.AllowWhiteSpaces, out date))
+                    return true;
+                if (DateOnly.TryParse(text, culture, DateTimeStyles.AllowWhiteSpaces, out date))
+                    return true;
+                if (DateTime.TryParse(text, culture, DateTimeStyles.AllowWhiteSpaces, out var parsedDt))
+                {
+                    date = DateOnly.FromDateTime(parsedDt);
+                    return true;
+                }
+            }
+        }
 
         date = default;
         return false;
@@ -304,6 +364,7 @@ internal sealed class LedgerExportRow
     public string EntryType { get; set; } = string.Empty;
     public string MainLedgerName { get; set; } = string.Empty;
     public string SubLedgerName { get; set; } = string.Empty;
+    public string Sub2LedgerName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public decimal Amount { get; set; }
 }

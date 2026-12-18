@@ -114,6 +114,7 @@ public class SubLedgerDto
 {
     public Guid Id { get; set; }
     public Guid MainLedgerId { get; set; }
+    public string MainLedgerName { get; set; } = string.Empty;
     public string LedgerName { get; set; } = string.Empty;
     public Guid? FlatId { get; set; }
     public string? FlatNo { get; set; }
@@ -124,6 +125,22 @@ public class CreateSubLedgerDto
     public Guid MainLedgerId { get; set; }
     public string LedgerName { get; set; } = string.Empty;
     public Guid? FlatId { get; set; }
+}
+
+public class Sub2LedgerDto
+{
+    public Guid Id { get; set; }
+    public Guid SubLedgerId { get; set; }
+    public string SubLedgerName { get; set; } = string.Empty;
+    public Guid MainLedgerId { get; set; }
+    public string MainLedgerName { get; set; } = string.Empty;
+    public string LedgerName { get; set; } = string.Empty;
+}
+
+public class CreateSub2LedgerDto
+{
+    public Guid SubLedgerId { get; set; }
+    public string LedgerName { get; set; } = string.Empty;
 }
 
 public class ConditionDto

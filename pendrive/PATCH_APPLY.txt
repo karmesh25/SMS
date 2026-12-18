@@ -1,0 +1,25 @@
+ABR Pendrive patch — already installed USB
+==========================================
+
+Use this when the client USB already has ABR installed and has live data.
+
+DO NOT
+------
+  - Do not format the USB
+  - Do not run 02_SETUP_FIRST_RUN.bat again
+  - Do not delete or replace db\data, config, backup, or exports
+  - Do not run 07_RESTORE_BACKUP.bat unless you intend to overwrite data
+
+CLIENT STEPS
+------------
+  1. Insert the client USB
+  2. Run 05_STOP.bat
+  3. Optional but recommended: run 06_DAILY_BACKUP.bat
+  4. Extract this patch zip to a temporary folder, e.g. D:\ABR_Patch
+  5. Open that folder and run 09_APPLY_APP_UPDATE.bat
+     (it copies api\, tools\, and launcher scripts onto the USB)
+  6. Run 01_VALIDATE_PACKAGE.bat from the USB
+  7. Run 04_START.bat, enter the master password, and login
+
+Database schema updates (Sub-2 ledger, etc.) apply automatically when the API starts.
+Existing bookings, daily entries, users, and device licence stay on the USB.

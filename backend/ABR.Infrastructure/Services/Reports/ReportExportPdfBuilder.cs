@@ -86,7 +86,7 @@ internal static class ReportExportPdfBuilder
             table.ColumnsDefinition(cols =>
             {
                 cols.ConstantColumn(45);
-                for (var i = 0; i < 11; i++)
+                for (var i = 0; i < 13; i++)
                     cols.RelativeColumn();
             });
 
@@ -95,12 +95,14 @@ internal static class ReportExportPdfBuilder
                 HeaderCell(header, "Date");
                 HeaderCell(header, "A.Ledger");
                 HeaderCell(header, "A.Sub");
+                HeaderCell(header, "A.Sub2");
                 HeaderCell(header, "A.Flat");
                 HeaderCell(header, "A.C/B");
                 HeaderCell(header, "A.Amt");
                 HeaderCell(header, "A.Desc");
                 HeaderCell(header, "J.Ledger");
                 HeaderCell(header, "J.Sub");
+                HeaderCell(header, "J.Sub2");
                 HeaderCell(header, "J.C/B");
                 HeaderCell(header, "J.Amt");
                 HeaderCell(header, "J.Desc");
@@ -111,12 +113,14 @@ internal static class ReportExportPdfBuilder
                 DataCell(table, ReportExportHelpers.FormatDate(r.Date));
                 DataCell(table, r.AavakLedger);
                 DataCell(table, r.AavakSubLedger);
+                DataCell(table, r.AavakSub2Ledger);
                 DataCell(table, r.AavakFlatNo);
                 DataCell(table, r.AavakCashBank);
                 DataCell(table, ReportExportHelpers.FormatIndianAmount(r.AavakAmount));
                 DataCell(table, r.AavakDescription);
                 DataCell(table, r.JavakLedger);
                 DataCell(table, r.JavakSubLedger);
+                DataCell(table, r.JavakSub2Ledger);
                 DataCell(table, r.JavakCashBank);
                 DataCell(table, ReportExportHelpers.FormatIndianAmount(r.JavakAmount));
                 DataCell(table, r.JavakDescription);

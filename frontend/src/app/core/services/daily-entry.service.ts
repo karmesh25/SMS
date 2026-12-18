@@ -11,6 +11,8 @@ export interface DailyEntry {
   mainLedgerName: string;
   subLedgerId: string;
   subLedgerName: string;
+  sub2LedgerId: string;
+  sub2LedgerName: string;
   flatNo?: string;
   amount: number;
   cashBank: string;

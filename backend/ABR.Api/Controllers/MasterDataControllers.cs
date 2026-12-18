@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using ABR.Api.Authorization;
 using ABR.Application.Common;
+using ABR.Application.DTOs.Booking;
 using ABR.Application.DTOs.MasterData;
 using ABR.Application.Interfaces;
 using FluentValidation;
@@ -311,6 +312,18 @@ public class SubLedgerController : ControllerBase
         _validator = validator;
     }
 
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<PagedResultDto<SubLedgerDto>>>> GetBySite(
+        [FromQuery] Guid siteId,
+        [FromQuery] Guid? mainLedgerId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _service.GetBySiteAsync(siteId, mainLedgerId, page, pageSize, cancellationToken);
+        return Ok(ApiResponse<PagedResultDto<SubLedgerDto>>.Ok(result));
+    }
+
     [HttpGet("{mainLedgerId:guid}")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<SubLedgerDto>>>> GetByMainLedger(Guid mainLedgerId, CancellationToken cancellationToken)
     {
@@ -355,6 +368,89 @@ public class SubLedgerController : ControllerBase
             var deleted = await _service.DeleteAsync(id, cancellationToken);
             if (!deleted) return NotFound(ApiResponse<object>.Fail("Sub ledger not found."));
             return Ok(ApiResponse<object>.Ok(new { }, "Sub ledger deleted."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message));
+        }
+    }
+}
+
+[ApiController]
+[Authorize]
+[Route("api/ledgers/sub2")]
+public class Sub2LedgerController : ControllerBase
+{
+    private readonly ISub2LedgerService _service;
+    private readonly IValidator<CreateSub2LedgerDto> _validator;
+
+    public Sub2LedgerController(ISub2LedgerService service, IValidator<CreateSub2LedgerDto> validator)
+    {
+        _service = service;
+        _validator = validator;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<PagedResultDto<Sub2LedgerDto>>>> GetBySite(
+        [FromQuery] Guid siteId,
+        [FromQuery] Guid? mainLedgerId,
+        [FromQuery] Guid? subLedgerId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _service.GetBySiteAsync(siteId, mainLedgerId, subLedgerId, page, pageSize, cancellationToken);
+        return Ok(ApiResponse<PagedResultDto<Sub2LedgerDto>>.Ok(result));
+    }
+
+    [HttpGet("{subLedgerId:guid}")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<Sub2LedgerDto>>>> GetBySubLedger(Guid subLedgerId, CancellationToken cancellationToken)
+    {
+        var ledgers = await _service.GetBySubLedgerAsync(subLedgerId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<Sub2LedgerDto>>.Ok(ledgers));
+    }
+
+    [RequirePermission(AppModules.Ledgers, PermissionLevel.Manage)]
+    [HttpPost]
+    public async Task<ActionResult<ApiResponse<Sub2LedgerDto>>> Create([FromBody] CreateSub2LedgerDto dto, CancellationToken cancellationToken)
+    {
+        var validation = await _validator.ValidateAsync(dto, cancellationToken);
+        if (!validation.IsValid)
+            return BadRequest(ApiResponse<Sub2LedgerDto>.Fail("Validation failed.", validation.Errors.Select(e => e.ErrorMessage).ToList()));
+
+        try
+        {
+            var ledger = await _service.CreateAsync(dto, cancellationToken);
+            return Ok(ApiResponse<Sub2LedgerDto>.Ok(ledger, "Sub-2 ledger created."));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<Sub2LedgerDto>.Fail(ex.Message));
+        }
+    }
+
+    [RequirePermission(AppModules.Ledgers, PermissionLevel.Manage)]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ApiResponse<Sub2LedgerDto>>> Update(Guid id, [FromBody] CreateSub2LedgerDto dto, CancellationToken cancellationToken)
+    {
+        var validation = await _validator.ValidateAsync(dto, cancellationToken);
+        if (!validation.IsValid)
+            return BadRequest(ApiResponse<Sub2LedgerDto>.Fail("Validation failed.", validation.Errors.Select(e => e.ErrorMessage).ToList()));
+
+        var ledger = await _service.UpdateAsync(id, dto, cancellationToken);
+        if (ledger is null) return NotFound(ApiResponse<Sub2LedgerDto>.Fail("Sub-2 ledger not found."));
+        return Ok(ApiResponse<Sub2LedgerDto>.Ok(ledger, "Sub-2 ledger updated."));
+    }
+
+    [RequirePermission(AppModules.Ledgers, PermissionLevel.Manage)]
+    [HttpDelete("{id:guid}")]
+    public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var deleted = await _service.DeleteAsync(id, cancellationToken);
+            if (!deleted) return NotFound(ApiResponse<object>.Fail("Sub-2 ledger not found."));
+            return Ok(ApiResponse<object>.Ok(new { }, "Sub-2 ledger deleted."));
         }
         catch (InvalidOperationException ex)
         {

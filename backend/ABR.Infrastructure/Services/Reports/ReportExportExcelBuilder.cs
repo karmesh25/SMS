@@ -62,8 +62,8 @@ internal static class ReportExportExcelBuilder
     {
         var headers = new[]
         {
-            "Date", "Aavak Ledger", "Aavak Sub", "Aavak Flat", "Aavak Cash/Bank", "Aavak Amt", "Aavak Desc",
-            "Javak Ledger", "Javak Sub", "Javak Cash/Bank", "Javak Amt", "Javak Desc"
+            "Date", "Aavak Ledger", "Aavak Sub", "Aavak Sub-2", "Aavak Flat", "Aavak Cash/Bank", "Aavak Amt", "Aavak Desc",
+            "Javak Ledger", "Javak Sub", "Javak Sub-2", "Javak Cash/Bank", "Javak Amt", "Javak Desc"
         };
         WriteHeaderRow(ws, ref row, headers);
 
@@ -74,16 +74,18 @@ internal static class ReportExportExcelBuilder
             ws.Cell(row, 1).Value = ReportExportHelpers.FormatDate(r.Date);
             ws.Cell(row, 2).Value = r.AavakLedger ?? string.Empty;
             ws.Cell(row, 3).Value = r.AavakSubLedger ?? string.Empty;
-            ws.Cell(row, 4).Value = r.AavakFlatNo ?? string.Empty;
-            ws.Cell(row, 5).Value = r.AavakCashBank ?? string.Empty;
-            ws.Cell(row, 6).Value = r.AavakAmount.HasValue ? ReportExportHelpers.FormatIndianAmount(r.AavakAmount) : string.Empty;
-            ws.Cell(row, 7).Value = r.AavakDescription ?? string.Empty;
-            ws.Cell(row, 8).Value = r.JavakLedger ?? string.Empty;
-            ws.Cell(row, 9).Value = r.JavakSubLedger ?? string.Empty;
-            ws.Cell(row, 10).Value = r.JavakCashBank ?? string.Empty;
-            ws.Cell(row, 11).Value = r.JavakAmount.HasValue ? ReportExportHelpers.FormatIndianAmount(r.JavakAmount) : string.Empty;
-            ws.Cell(row, 12).Value = r.JavakDescription ?? string.Empty;
-            ReportExportHelpers.ApplyAlternatingRow(ws.Range(row, 1, row, 12), idx++);
+            ws.Cell(row, 4).Value = r.AavakSub2Ledger ?? string.Empty;
+            ws.Cell(row, 5).Value = r.AavakFlatNo ?? string.Empty;
+            ws.Cell(row, 6).Value = r.AavakCashBank ?? string.Empty;
+            ws.Cell(row, 7).Value = r.AavakAmount.HasValue ? ReportExportHelpers.FormatIndianAmount(r.AavakAmount) : string.Empty;
+            ws.Cell(row, 8).Value = r.AavakDescription ?? string.Empty;
+            ws.Cell(row, 9).Value = r.JavakLedger ?? string.Empty;
+            ws.Cell(row, 10).Value = r.JavakSubLedger ?? string.Empty;
+            ws.Cell(row, 11).Value = r.JavakSub2Ledger ?? string.Empty;
+            ws.Cell(row, 12).Value = r.JavakCashBank ?? string.Empty;
+            ws.Cell(row, 13).Value = r.JavakAmount.HasValue ? ReportExportHelpers.FormatIndianAmount(r.JavakAmount) : string.Empty;
+            ws.Cell(row, 14).Value = r.JavakDescription ?? string.Empty;
+            ReportExportHelpers.ApplyAlternatingRow(ws.Range(row, 1, row, 14), idx++);
             row++;
         }
 

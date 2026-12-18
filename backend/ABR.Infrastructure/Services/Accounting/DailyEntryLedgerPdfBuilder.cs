@@ -1,4 +1,4 @@
-using ABR.Application.DTOs.Accounting;
+using ABR.Infrastructure.Formatting;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -29,10 +29,10 @@ internal static class DailyEntryLedgerPdfBuilder
                     table.ColumnsDefinition(columns =>
                     {
                         columns.RelativeColumn(1.2f);
-                        columns.ConstantColumn(28);
-                        columns.RelativeColumn(1.6f);
-                        columns.RelativeColumn(1.6f);
-                        columns.RelativeColumn(2.2f);
+                        columns.RelativeColumn(1.4f);
+                        columns.RelativeColumn(1.4f);
+                        columns.RelativeColumn(1.4f);
+                        columns.RelativeColumn(2.0f);
                         columns.RelativeColumn(1.1f);
                         columns.RelativeColumn(1.1f);
                         columns.RelativeColumn(1.1f);
@@ -41,29 +41,29 @@ internal static class DailyEntryLedgerPdfBuilder
                     table.Header(header =>
                     {
                         header.Cell().Element(HeaderCell).Text("DATE");
-                        header.Cell().Element(HeaderCell).Text("A/J");
                         header.Cell().Element(HeaderCell).Text("MAIN");
                         header.Cell().Element(HeaderCell).Text("SUB");
+                        header.Cell().Element(HeaderCell).Text("SUB-2");
                         header.Cell().Element(HeaderCell).Text("REMARK");
-                        header.Cell().Element(HeaderCell).AlignRight().Text("CR");
-                        header.Cell().Element(HeaderCell).AlignRight().Text("DR");
-                        header.Cell().Element(HeaderCell).AlignRight().Text("BAL");
+                        header.Cell().Element(HeaderCell).AlignRight().Text("CREDIT");
+                        header.Cell().Element(HeaderCell).AlignRight().Text("DEBIT");
+                        header.Cell().Element(HeaderCell).AlignRight().Text("BALANCE");
                     });
 
                     decimal balance = 0;
                     foreach (var row in rows)
                     {
-                        var cr = row.EntryType == "aavak" ? row.Amount : 0m;
-                        var dr = row.EntryType == "javak" ? row.Amount : 0m;
-                        balance += cr - dr;
+                        var debit = row.EntryType == "aavak" ? row.Amount : 0m;
+                        var credit = row.EntryType == "javak" ? row.Amount : 0m;
+                        balance += debit - credit;
 
                         table.Cell().Element(BodyCell).Text(row.EntryDate.ToString("dd-MM-yyyy"));
-                        table.Cell().Element(BodyCell).Text(row.EntryType == "aavak" ? "A" : "J");
                         table.Cell().Element(BodyCell).Text(row.MainLedgerName);
                         table.Cell().Element(BodyCell).Text(row.SubLedgerName);
+                        table.Cell().Element(BodyCell).Text(row.Sub2LedgerName);
                         table.Cell().Element(BodyCell).Text(row.Description ?? string.Empty);
-                        table.Cell().Element(BodyCell).AlignRight().Text(cr > 0 ? FormatAmount(cr) : string.Empty);
-                        table.Cell().Element(BodyCell).AlignRight().Text(dr > 0 ? FormatAmount(dr) : string.Empty);
+                        table.Cell().Element(BodyCell).AlignRight().Text(credit > 0 ? FormatAmount(credit) : string.Empty);
+                        table.Cell().Element(BodyCell).AlignRight().Text(debit > 0 ? FormatAmount(debit) : string.Empty);
                         table.Cell().Element(BodyCell).AlignRight().Text(FormatAmount(balance));
                     }
                 });
@@ -81,12 +81,11 @@ internal static class DailyEntryLedgerPdfBuilder
         return document.GeneratePdf();
     }
 
+    private static string FormatAmount(decimal amount) => DisplayAmountFormatter.Scale(amount).ToString("0.#####");
+
     private static IContainer HeaderCell(IContainer container) =>
-        container.DefaultTextStyle(x => x.SemiBold()).Padding(2).BorderBottom(1).BorderColor(Colors.Grey.Medium);
+        container.DefaultTextStyle(x => x.SemiBold()).Padding(3).BorderBottom(1).BorderColor(Colors.Grey.Lighten2);
 
     private static IContainer BodyCell(IContainer container) =>
-        container.PaddingVertical(2).PaddingHorizontal(2).BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2);
-
-    private static string FormatAmount(decimal amount) =>
-        ABR.Infrastructure.Formatting.DisplayAmountFormatter.Format(amount);
+        container.PaddingVertical(2).PaddingHorizontal(3).BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten3);
 }

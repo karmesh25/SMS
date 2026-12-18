@@ -6,6 +6,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/services/auth.service';
+import { LICENSE_EXPIRED_MESSAGE, LicenseService } from '../../../core/services/license.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { LoaderService } from '../../../core/services/loader.service';
@@ -54,6 +55,9 @@ import { LoaderService } from '../../../core/services/loader.service';
             <div class="brand-mark brand-mark--mobile">ABR</div>
             <h1>Welcome back</h1>
             <p class="form-sub">Sign in to continue to your workspace.</p>
+            @if (licenseService.expiryDate()) {
+              <p class="license-date">Licence valid until {{ licenseService.expiryDate() }}</p>
+            }
 
             <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
               <mat-form-field appearance="outline" class="full-width">
@@ -222,7 +226,8 @@ import { LoaderService } from '../../../core/services/loader.service';
       font-weight: 700;
       color: var(--abr-text);
     }
-    .form-sub { margin: 0 0 1.75rem; color: var(--abr-text-muted); font-size: 0.9rem; }
+    .form-sub { margin: 0 0 0.5rem; color: var(--abr-text-muted); font-size: 0.9rem; }
+    .license-date { margin: 0 0 1.5rem; color: var(--abr-text-muted); font-size: 0.8rem; }
 
     .full-width { width: 100%; }
     mat-form-field.full-width { margin-bottom: 0.35rem; }
@@ -278,6 +283,7 @@ import { LoaderService } from '../../../core/services/loader.service';
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  readonly licenseService = inject(LicenseService);
   private readonly siteContext = inject(SiteContextService);
   private readonly toast = inject(ToastService);
   private readonly loader = inject(LoaderService);
@@ -285,6 +291,12 @@ export class LoginComponent {
 
   hidePassword = true;
   errorMessage = '';
+
+  constructor() {
+    if (!this.licenseService.isValid()) {
+      this.errorMessage = this.licenseService.message() || LICENSE_EXPIRED_MESSAGE;
+    }
+  }
 
   readonly form = this.fb.nonNullable.group({
     username: ['', Validators.required],
@@ -299,21 +311,29 @@ export class LoginComponent {
     this.errorMessage = '';
     this.loader.show();
 
-    this.authService.login(this.form.getRawValue()).subscribe({
-      next: (response) => {
+    void this.licenseService.checkStatus().then((valid) => {
+      if (!valid) {
         this.loader.hide();
-        if (response.success) {
-          this.toast.success('Login successful');
-          this.siteContext.loadSites().subscribe();
-          void this.router.navigate(['/dashboard']);
-        } else {
-          this.errorMessage = response.message;
-        }
-      },
-      error: (error) => {
-        this.loader.hide();
-        this.errorMessage = error.error?.message ?? 'Login failed. Please try again.';
+        this.errorMessage = this.licenseService.message() || LICENSE_EXPIRED_MESSAGE;
+        return;
       }
+
+      this.authService.login(this.form.getRawValue()).subscribe({
+        next: (response) => {
+          this.loader.hide();
+          if (response.success) {
+            this.toast.success('Login successful');
+            this.siteContext.loadSites().subscribe();
+            void this.router.navigate(['/dashboard']);
+          } else {
+            this.errorMessage = response.message;
+          }
+        },
+        error: (error) => {
+          this.loader.hide();
+          this.errorMessage = error.error?.message ?? 'Login failed. Please try again.';
+        }
+      });
     });
   }
 }

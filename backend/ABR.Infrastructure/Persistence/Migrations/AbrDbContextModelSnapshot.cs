@@ -541,6 +541,10 @@ namespace ABR.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
+                    b.Property<Guid?>("Sub2LedgerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sub2_ledger_id");
+
                     b.Property<Guid>("SubLedgerId")
                         .HasColumnType("uuid")
                         .HasColumnName("sub_ledger_id");
@@ -552,6 +556,8 @@ namespace ABR.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MainLedgerId");
+
+                    b.HasIndex("Sub2LedgerId");
 
                     b.HasIndex("SubLedgerId");
 
@@ -944,6 +950,39 @@ namespace ABR.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("sites", (string)null);
+                });
+
+            modelBuilder.Entity("ABR.Domain.Entities.Sub2Ledger", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LedgerName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("ledger_name");
+
+                    b.Property<Guid>("SubLedgerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sub_ledger_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubLedgerId", "LedgerName");
+
+                    b.ToTable("sub2_ledgers", (string)null);
                 });
 
             modelBuilder.Entity("ABR.Domain.Entities.SubLedger", b =>
@@ -1615,6 +1654,11 @@ namespace ABR.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ABR.Domain.Entities.Sub2Ledger", "Sub2Ledger")
+                        .WithMany("DailyEntries")
+                        .HasForeignKey("Sub2LedgerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ABR.Domain.Entities.SubLedger", "SubLedger")
                         .WithMany("DailyEntries")
                         .HasForeignKey("SubLedgerId")
@@ -1624,6 +1668,8 @@ namespace ABR.Infrastructure.Persistence.Migrations
                     b.Navigation("MainLedger");
 
                     b.Navigation("Site");
+
+                    b.Navigation("Sub2Ledger");
 
                     b.Navigation("SubLedger");
                 });
@@ -1710,6 +1756,17 @@ namespace ABR.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("ABR.Domain.Entities.Sub2Ledger", b =>
+                {
+                    b.HasOne("ABR.Domain.Entities.SubLedger", "SubLedger")
+                        .WithMany("Sub2Ledgers")
+                        .HasForeignKey("SubLedgerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SubLedger");
                 });
 
             modelBuilder.Entity("ABR.Domain.Entities.SubLedger", b =>
@@ -1932,6 +1989,11 @@ namespace ABR.Infrastructure.Persistence.Migrations
                     b.Navigation("Wings");
                 });
 
+            modelBuilder.Entity("ABR.Domain.Entities.Sub2Ledger", b =>
+                {
+                    b.Navigation("DailyEntries");
+                });
+
             modelBuilder.Entity("ABR.Domain.Entities.SubLedger", b =>
                 {
                     b.Navigation("DailyEntries");
@@ -1939,6 +2001,8 @@ namespace ABR.Infrastructure.Persistence.Migrations
                     b.Navigation("JournalVoucherLines");
 
                     b.Navigation("MemberBookings");
+
+                    b.Navigation("Sub2Ledgers");
                 });
 
             modelBuilder.Entity("ABR.Domain.Entities.User", b =>

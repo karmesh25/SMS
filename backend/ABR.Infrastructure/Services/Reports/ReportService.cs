@@ -43,6 +43,7 @@ public sealed class ReportService : IReportService
             .AsNoTracking()
             .Include(e => e.MainLedger)
             .Include(e => e.SubLedger).ThenInclude(s => s.Flat)
+            .Include(e => e.Sub2Ledger)
             .Where(e => e.SiteId == filter.SiteId && !e.IsDeleted)
             .Where(e => e.EntryDate >= filter.DateFrom && e.EntryDate <= filter.DateTo);
 
@@ -74,12 +75,14 @@ public sealed class ReportService : IReportService
                     Date = group.Key,
                     AavakLedger = a?.MainLedger.LedgerName,
                     AavakSubLedger = a?.SubLedger.LedgerName,
+                    AavakSub2Ledger = a?.Sub2Ledger?.LedgerName,
                     AavakFlatNo = a?.SubLedger.Flat?.FlatNo,
                     AavakCashBank = a?.CashBank,
                     AavakAmount = a?.Amount,
                     AavakDescription = a?.Description,
                     JavakLedger = j?.MainLedger.LedgerName,
                     JavakSubLedger = j?.SubLedger.LedgerName,
+                    JavakSub2Ledger = j?.Sub2Ledger?.LedgerName,
                     JavakCashBank = j?.CashBank,
                     JavakAmount = j?.Amount,
                     JavakDescription = j?.Description
@@ -99,6 +102,7 @@ public sealed class ReportService : IReportService
             .AsNoTracking()
             .Include(e => e.MainLedger)
             .Include(e => e.SubLedger)
+            .Include(e => e.Sub2Ledger)
             .Where(e => e.SiteId == filter.SiteId && !e.IsDeleted);
 
         if (filter.DateFrom.HasValue)
@@ -139,24 +143,43 @@ public sealed class ReportService : IReportService
                     .GroupBy(e => new { e.SubLedgerId, e.SubLedger.LedgerName })
                     .Select(sg =>
                     {
-                        var entries = sg
-                            .OrderBy(e => e.EntryDate)
-                            .ThenBy(e => e.Amount)
-                            .Select(e => new BalanceSheetEntryItemDto
+                        var sub2Ledgers = sg
+                            .GroupBy(e => new
                             {
-                                EntryDate = e.EntryDate,
-                                Amount = e.Amount,
-                                CashBank = e.CashBank,
-                                Description = e.Description
+                                e.Sub2LedgerId,
+                                LedgerName = e.Sub2Ledger?.LedgerName ?? "—"
                             })
+                            .Select(s2g =>
+                            {
+                                var entryRows = s2g
+                                    .OrderBy(e => e.EntryDate)
+                                    .ThenBy(e => e.Amount)
+                                    .Select(e => new BalanceSheetEntryItemDto
+                                    {
+                                        EntryDate = e.EntryDate,
+                                        Amount = e.Amount,
+                                        CashBank = e.CashBank,
+                                        Description = e.Description
+                                    })
+                                    .ToList();
+
+                                return new BalanceSheetSub2LedgerItemDto
+                                {
+                                    Sub2LedgerId = s2g.Key.Sub2LedgerId,
+                                    LedgerName = s2g.Key.LedgerName,
+                                    TotalAmount = entryRows.Sum(e => e.Amount),
+                                    Entries = entryRows
+                                };
+                            })
+                            .OrderBy(x => x.LedgerName)
                             .ToList();
 
                         return new BalanceSheetSubLedgerItemDto
                         {
                             SubLedgerId = sg.Key.SubLedgerId,
                             LedgerName = sg.Key.LedgerName,
-                            TotalAmount = entries.Sum(e => e.Amount),
-                            Entries = entries
+                            TotalAmount = sub2Ledgers.Sum(s => s.TotalAmount),
+                            Sub2Ledgers = sub2Ledgers
                         };
                     })
                     .OrderBy(x => x.LedgerName)

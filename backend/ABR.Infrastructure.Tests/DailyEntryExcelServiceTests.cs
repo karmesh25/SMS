@@ -24,8 +24,9 @@ public class DailyEntryExcelServiceTests
         Assert.Empty(errors);
         Assert.Equal("aavak", validRows[0].EntryType);
         Assert.Equal("javak", validRows[1].EntryType);
-        Assert.Equal(100m, validRows[0].Amount);
-        Assert.Equal(100m, validRows[1].Amount);
+        Assert.Equal(100_000m, validRows[0].Amount);
+        Assert.Equal(100_000m, validRows[1].Amount);
+        Assert.Equal("General", validRows[0].Sub2LedgerName);
     }
 
     [Fact]
@@ -33,11 +34,10 @@ public class DailyEntryExcelServiceTests
     {
         var bytes = BuildWorkbook(ws =>
         {
-            WriteHeaders(ws, 1, "DATE", "CLOSE", "A/J", "MAIN", "SUB", "REMARK", "CR", "DR");
+            WriteHeaders(ws, 1, "DATE", "CLOSE", "MAIN", "SUB", "SUB-2", "REMARK", "CREDIT", "DEBIT");
             ws.Cell(2, 1).Value = "01-02-2026";
-            ws.Cell(2, 3).Value = "A";
-            ws.Cell(2, 4).Value = "UNN";
-            ws.Cell(2, 6).Value = 100m;
+            ws.Cell(2, 3).Value = "UNN";
+            ws.Cell(2, 7).Value = 100m;
         });
 
         using var stream = new MemoryStream(bytes);
@@ -46,15 +46,15 @@ public class DailyEntryExcelServiceTests
     }
 
     [Fact]
-    public void ParseImport_RowWithBothCrAndDrFails()
+    public void ParseImport_RowWithBothCreditAndDebitFails()
     {
         var bytes = BuildWorkbook(ws =>
         {
             WriteHeaders(ws, 1);
             ws.Cell(2, 1).Value = "01-02-2026";
-            ws.Cell(2, 2).Value = "A";
-            ws.Cell(2, 3).Value = "UNN";
-            ws.Cell(2, 4).Value = "PARTH";
+            ws.Cell(2, 2).Value = "UNN";
+            ws.Cell(2, 3).Value = "PARTH";
+            ws.Cell(2, 4).Value = "General";
             ws.Cell(2, 6).Value = 100m;
             ws.Cell(2, 7).Value = 50m;
         });
@@ -63,11 +63,81 @@ public class DailyEntryExcelServiceTests
         var (_, errors) = DailyEntryExcelParser.ParseImport(stream);
 
         Assert.Single(errors);
-        Assert.Contains("CR or DR", errors[0].Message);
+        Assert.Contains("CREDIT or DEBIT", errors[0].Message);
     }
 
     [Fact]
-    public async Task ImportAsync_AutoCreatesMainAndSubLedgers()
+    public void ParseImport_SkipsBlankAmountRows()
+    {
+        var bytes = BuildWorkbook(ws =>
+        {
+            WriteHeaders(ws, 1);
+            ws.Cell(2, 1).Value = "01-02-2026";
+            ws.Cell(2, 2).Value = "UNN";
+            ws.Cell(2, 3).Value = "PARTH";
+            // no CREDIT/DEBIT — skipped
+            ws.Cell(3, 1).Value = "02/02/26";
+            ws.Cell(3, 2).Value = "INT";
+            ws.Cell(3, 7).Value = 50m; // DEBIT
+        });
+
+        using var stream = new MemoryStream(bytes);
+        var (validRows, errors) = DailyEntryExcelParser.ParseImport(stream);
+
+        Assert.Empty(errors);
+        Assert.Single(validRows);
+        Assert.Equal(new DateOnly(2026, 2, 2), validRows[0].EntryDate);
+        Assert.Equal(50_000m, validRows[0].Amount);
+    }
+
+    [Fact]
+    public void ParseImport_BlankSub2AndLongRemark()
+    {
+        var longRemark = new string('x', 250);
+        var bytes = BuildWorkbook(ws =>
+        {
+            WriteHeaders(ws, 1);
+            ws.Cell(2, 1).Value = "01-Feb-26";
+            ws.Cell(2, 2).Value = "UNN";
+            ws.Cell(2, 3).Value = "PARTH";
+            ws.Cell(2, 4).Value = string.Empty; // blank SUB-2
+            ws.Cell(2, 5).Value = longRemark;
+            ws.Cell(2, 7).Value = 25m;
+        });
+
+        using var stream = new MemoryStream(bytes);
+        var (validRows, errors) = DailyEntryExcelParser.ParseImport(stream);
+
+        Assert.Empty(errors);
+        Assert.Single(validRows);
+        Assert.Equal(string.Empty, validRows[0].Sub2LedgerName);
+        Assert.Equal(200, validRows[0].Description!.Length);
+        Assert.Equal(25_000m, validRows[0].Amount);
+    }
+
+    [Fact]
+    public void ParseImport_UnscalesSheetAmountToStoredRupees()
+    {
+        var bytes = BuildWorkbook(ws =>
+        {
+            WriteHeaders(ws, 1);
+            ws.Cell(2, 1).Value = "01-Feb-26";
+            ws.Cell(2, 2).Value = "UNN";
+            ws.Cell(2, 3).Value = "PARTH";
+            ws.Cell(2, 7).Value = 111.681m; // display-scaled DEBIT
+        });
+
+        using var stream = new MemoryStream(bytes);
+        var (validRows, errors) = DailyEntryExcelParser.ParseImport(stream);
+
+        Assert.Empty(errors);
+        Assert.Single(validRows);
+        Assert.Equal(111_681m, validRows[0].Amount);
+        Assert.Equal("aavak", validRows[0].EntryType);
+    }
+
+    [Fact]
+    public async Task ImportAsync_AutoCreatesMainSubAndSub2Ledgers()
     {
         await using var context = TestDbContextFactory.Create();
         var siteId = Guid.NewGuid();
@@ -78,10 +148,10 @@ public class DailyEntryExcelServiceTests
         {
             WriteHeaders(ws, 1);
             ws.Cell(2, 1).Value = "01-02-2026";
-            ws.Cell(2, 2).Value = "A";
-            ws.Cell(2, 3).Value = "UNN";
-            ws.Cell(2, 4).Value = "PARTH";
-            ws.Cell(2, 6).Value = 100m;
+            ws.Cell(2, 2).Value = "UNN";
+            ws.Cell(2, 3).Value = "PARTH";
+            ws.Cell(2, 4).Value = "DASTAVEJ";
+            ws.Cell(2, 7).Value = 100m; // DEBIT = aavak
         });
 
         var service = CreateExcelService(context);
@@ -92,7 +162,38 @@ public class DailyEntryExcelServiceTests
         Assert.Equal(0, result.FailedCount);
         Assert.Single(context.MainLedgers.Where(m => m.SiteId == siteId));
         Assert.Single(context.SubLedgers);
+        Assert.Contains(context.Sub2Ledgers, s => s.LedgerName == "DASTAVEJ");
         Assert.Single(context.DailyEntries);
+    }
+
+    [Fact]
+    public async Task ImportAsync_BlankSub2LeavesNull()
+    {
+        await using var context = TestDbContextFactory.Create();
+        var siteId = Guid.NewGuid();
+        context.Sites.Add(new Site { Id = siteId, SiteName = "Test", IsActive = true });
+        await context.SaveChangesAsync();
+
+        var bytes = BuildWorkbook(ws =>
+        {
+            WriteHeaders(ws, 1);
+            ws.Cell(2, 1).Value = "01-02-2026";
+            ws.Cell(2, 2).Value = "UNN";
+            ws.Cell(2, 3).Value = "PARTH";
+            // blank SUB-2
+            ws.Cell(2, 7).Value = 100m;
+        });
+
+        var service = CreateExcelService(context);
+        using var stream = new MemoryStream(bytes);
+        var result = await service.ImportAsync(siteId, stream, null);
+
+        Assert.Equal(1, result.ImportedCount);
+        Assert.Equal(0, result.FailedCount);
+        var entry = Assert.Single(context.DailyEntries);
+        Assert.Null(entry.Sub2LedgerId);
+        // Creating a Sub still seeds a General Sub-2, but entry itself has no Sub-2
+        Assert.Contains(context.Sub2Ledgers, s => s.LedgerName == "General");
     }
 
     [Fact]
@@ -103,9 +204,11 @@ public class DailyEntryExcelServiceTests
         var site = new Site { Id = siteId, SiteName = "Test", IsActive = true };
         var main = new MainLedger { SiteId = siteId, LedgerName = "UNN" };
         var sub = new SubLedger { MainLedger = main, LedgerName = "PARTH" };
+        var sub2 = new Sub2Ledger { SubLedger = sub, LedgerName = "General" };
         context.Sites.Add(site);
         context.MainLedgers.Add(main);
         context.SubLedgers.Add(sub);
+        context.Sub2Ledgers.Add(sub2);
         context.DailyEntries.AddRange(
             new DailyEntry
             {
@@ -114,6 +217,7 @@ public class DailyEntryExcelServiceTests
                 EntryDate = new DateOnly(2026, 2, 1),
                 MainLedger = main,
                 SubLedger = sub,
+                Sub2Ledger = sub2,
                 Amount = 100m,
                 CashBank = "Cash"
             },
@@ -124,6 +228,7 @@ public class DailyEntryExcelServiceTests
                 EntryDate = new DateOnly(2026, 2, 1),
                 MainLedger = main,
                 SubLedger = sub,
+                Sub2Ledger = sub2,
                 Amount = 100m,
                 CashBank = "Cash"
             });
@@ -134,7 +239,7 @@ public class DailyEntryExcelServiceTests
 
         using var workbook = new XLWorkbook(new MemoryStream(file.Content));
         var ws = workbook.Worksheet(1);
-        Assert.Equal(100m, ws.Cell(2, 8).GetValue<decimal>());
+        Assert.Equal(0.1m, ws.Cell(2, 8).GetValue<decimal>());
         Assert.Equal(0m, ws.Cell(3, 8).GetValue<decimal>());
     }
 
@@ -143,8 +248,9 @@ public class DailyEntryExcelServiceTests
         var cache = new MemoryCache(new MemoryCacheOptions());
         var mainService = new MainLedgerService(context, cache);
         var subService = new SubLedgerService(context);
+        var sub2Service = new Sub2LedgerService(context);
         var audit = new Mock<IAuditLogService>();
-        return new DailyEntryExcelService(context, mainService, subService, audit.Object);
+        return new DailyEntryExcelService(context, mainService, subService, sub2Service, audit.Object);
     }
 
     private static void WriteHeaders(IXLWorksheet ws, int row, params string[] headers)
@@ -154,7 +260,7 @@ public class DailyEntryExcelServiceTests
     }
 
     private static void WriteHeaders(IXLWorksheet ws, int row)
-        => WriteHeaders(ws, row, "DATE", "A/J", "MAIN", "SUB", "REMARK", "CR", "DR");
+        => WriteHeaders(ws, row, "DATE", "MAIN", "SUB", "SUB-2", "REMARK", "CREDIT", "DEBIT", "BALANCE");
 
     private static byte[] BuildWorkbook(Action<IXLWorksheet> configure)
     {

@@ -136,7 +136,17 @@ export class MasterDataService {
 
   }
 
-
+  getSubLedgersBySite(params: {
+    siteId: string;
+    mainLedgerId?: string;
+    page?: number;
+    pageSize?: number;
+  }) {
+    return this.api.get<{ items: unknown[]; totalCount: number; page: number; pageSize: number }>(
+      '/ledgers/sub',
+      params as Record<string, string | number | boolean>
+    );
+  }
 
   searchSubLedgers(siteId: string, flatNo: string) {
 
@@ -168,7 +178,34 @@ export class MasterDataService {
 
   }
 
+  getSub2Ledgers(subLedgerId: string) {
+    return this.api.get<unknown[]>(`/ledgers/sub2/${subLedgerId}`);
+  }
 
+  getSub2LedgersBySite(params: {
+    siteId: string;
+    mainLedgerId?: string;
+    subLedgerId?: string;
+    page?: number;
+    pageSize?: number;
+  }) {
+    return this.api.get<{ items: unknown[]; totalCount: number; page: number; pageSize: number }>(
+      '/ledgers/sub2',
+      params as Record<string, string | number | boolean>
+    );
+  }
+
+  createSub2Ledger(body: unknown) {
+    return this.api.post<unknown>('/ledgers/sub2', body);
+  }
+
+  updateSub2Ledger(id: string, body: unknown) {
+    return this.api.put<unknown>(`/ledgers/sub2/${id}`, body);
+  }
+
+  deleteSub2Ledger(id: string) {
+    return this.api.delete<unknown>(`/ledgers/sub2/${id}`);
+  }
 
   getConditions(siteId: string) {
 

@@ -15,17 +15,20 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
     private readonly AbrDbContext _context;
     private readonly IMainLedgerService _mainLedgerService;
     private readonly ISubLedgerService _subLedgerService;
+    private readonly ISub2LedgerService _sub2LedgerService;
     private readonly IAuditLogService _auditLog;
 
     public DailyEntryExcelService(
         AbrDbContext context,
         IMainLedgerService mainLedgerService,
         ISubLedgerService subLedgerService,
+        ISub2LedgerService sub2LedgerService,
         IAuditLogService auditLog)
     {
         _context = context;
         _mainLedgerService = mainLedgerService;
         _subLedgerService = subLedgerService;
+        _sub2LedgerService = sub2LedgerService;
         _auditLog = auditLog;
     }
 
@@ -62,6 +65,7 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
 
         var mainCache = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         var subCache = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        var sub2Cache = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var row in validRows)
         {
@@ -70,6 +74,12 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
                 var mainId = await ResolveMainLedgerAsync(siteId, row.MainLedgerName, mainCache, cancellationToken);
                 var subKey = $"{mainId}:{row.SubLedgerName}";
                 var subId = await ResolveSubLedgerAsync(mainId, row.SubLedgerName, subCache, subKey, cancellationToken);
+                Guid? sub2Id = null;
+                if (!string.IsNullOrWhiteSpace(row.Sub2LedgerName))
+                {
+                    var sub2Key = $"{subId}:{row.Sub2LedgerName}";
+                    sub2Id = await ResolveSub2LedgerAsync(subId, row.Sub2LedgerName, sub2Cache, sub2Key, cancellationToken);
+                }
 
                 var entry = new DailyEntry
                 {
@@ -78,6 +88,7 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
                     EntryDate = row.EntryDate,
                     MainLedgerId = mainId,
                     SubLedgerId = subId,
+                    Sub2LedgerId = sub2Id,
                     Amount = row.Amount,
                     CashBank = DailyEntryService.CashLabel,
                     Description = row.Description
@@ -97,6 +108,7 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
                         row.EntryType,
                         row.MainLedgerName,
                         row.SubLedgerName,
+                        row.Sub2LedgerName,
                         row.Amount
                     }),
                     cancellationToken: cancellationToken);
@@ -130,6 +142,7 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
             .AsNoTracking()
             .Include(e => e.MainLedger)
             .Include(e => e.SubLedger)
+            .Include(e => e.Sub2Ledger)
             .Where(e => e.SiteId == request.SiteId && !e.IsDeleted);
 
         if (request.DateFrom.HasValue)
@@ -146,6 +159,7 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
                 EntryType = e.EntryType,
                 MainLedgerName = e.MainLedger.LedgerName,
                 SubLedgerName = e.SubLedger.LedgerName,
+                Sub2LedgerName = e.Sub2Ledger != null ? e.Sub2Ledger.LedgerName : string.Empty,
                 Description = e.Description,
                 Amount = e.Amount
             })
@@ -175,6 +189,7 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
             .AsNoTracking()
             .Include(e => e.MainLedger)
             .Include(e => e.SubLedger)
+            .Include(e => e.Sub2Ledger)
             .Where(e => e.SiteId == request.SiteId && !e.IsDeleted);
 
         if (request.DateFrom.HasValue)
@@ -191,6 +206,7 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
                 EntryType = e.EntryType,
                 MainLedgerName = e.MainLedger.LedgerName,
                 SubLedgerName = e.SubLedger.LedgerName,
+                Sub2LedgerName = e.Sub2Ledger != null ? e.Sub2Ledger.LedgerName : string.Empty,
                 Description = e.Description,
                 Amount = e.Amount
             })
@@ -259,6 +275,36 @@ public sealed class DailyEntryExcelService : IDailyEntryExcelService
         var created = await _subLedgerService.CreateAsync(new CreateSubLedgerDto
         {
             MainLedgerId = mainLedgerId,
+            LedgerName = name
+        }, cancellationToken);
+        cache[cacheKey] = created.Id;
+        return created.Id;
+    }
+
+    private async Task<Guid> ResolveSub2LedgerAsync(
+        Guid subLedgerId,
+        string name,
+        Dictionary<string, Guid> cache,
+        string cacheKey,
+        CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        var existing = await _context.Sub2Ledgers
+            .Where(s => s.SubLedgerId == subLedgerId && s.LedgerName.ToLower() == name.ToLower())
+            .Select(s => s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (existing != Guid.Empty)
+        {
+            cache[cacheKey] = existing;
+            return existing;
+        }
+
+        var created = await _sub2LedgerService.CreateAsync(new CreateSub2LedgerDto
+        {
+            SubLedgerId = subLedgerId,
             LedgerName = name
         }, cancellationToken);
         cache[cacheKey] = created.Id;

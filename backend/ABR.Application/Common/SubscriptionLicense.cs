@@ -7,7 +7,7 @@ public static class SubscriptionLicense
     public static bool Enabled { get; private set; } = true;
     public static DateOnly ExpiryDate { get; private set; } = DefaultExpiryDate;
 
-    public const string ExpiredMessage = "License expired. Please contact your administrator.";
+    public const string ExpiredMessage = "The licence is expire.";
 
     /// <summary>
     /// Applies runtime overrides (typically from appsettings). Null values leave the current setting unchanged.

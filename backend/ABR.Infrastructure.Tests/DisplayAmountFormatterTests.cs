@@ -35,4 +35,12 @@ public class DisplayAmountFormatterTests
     {
         Assert.Equal(363861.552m, DisplayAmountFormatter.Scale(363861552m));
     }
+
+    [Fact]
+    public void Unscale_MultipliesByThousand()
+    {
+        Assert.Equal(111681m, DisplayAmountFormatter.Unscale(111.681m));
+        Assert.Equal(100000m, DisplayAmountFormatter.Unscale(100m));
+        Assert.Null(DisplayAmountFormatter.Unscale((decimal?)null));
+    }
 }

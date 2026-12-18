@@ -40,6 +40,9 @@ public class AuthController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
+            if (string.Equals(ex.Message, SubscriptionLicense.ExpiredMessage, StringComparison.Ordinal))
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<LoginResponse>.Fail(ex.Message));
+
             return StatusCode(StatusCodes.Status423Locked, ApiResponse<LoginResponse>.Fail(ex.Message));
         }
     }
@@ -53,11 +56,18 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
             return BadRequest(ApiResponse<LoginResponse>.Fail("Refresh token is required."));
 
-        var result = await _authService.RefreshAsync(request.RefreshToken, cancellationToken);
-        if (result is null)
-            return Unauthorized(ApiResponse<LoginResponse>.Fail("Invalid or expired refresh token."));
+        try
+        {
+            var result = await _authService.RefreshAsync(request.RefreshToken, cancellationToken);
+            if (result is null)
+                return Unauthorized(ApiResponse<LoginResponse>.Fail("Invalid or expired refresh token."));
 
-        return Ok(ApiResponse<LoginResponse>.Ok(result, "Token refreshed."));
+            return Ok(ApiResponse<LoginResponse>.Ok(result, "Token refreshed."));
+        }
+        catch (InvalidOperationException ex) when (string.Equals(ex.Message, SubscriptionLicense.ExpiredMessage, StringComparison.Ordinal))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<LoginResponse>.Fail(ex.Message));
+        }
     }
 
     [Authorize]

@@ -19,10 +19,13 @@ public sealed class SubscriptionLicenseMiddleware(RequestDelegate next)
 
     private static bool IsExemptPath(HttpRequest request)
     {
-        if (!HttpMethods.IsGet(request.Method))
-            return false;
-
         var path = request.Path.Value ?? string.Empty;
-        return path.Equals("/api/license/status", StringComparison.OrdinalIgnoreCase);
+        if (HttpMethods.IsGet(request.Method) &&
+            path.Equals("/api/license/status", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Allow login so the login form can show the expired message.
+        return HttpMethods.IsPost(request.Method) &&
+               path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
     }
 }

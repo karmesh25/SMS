@@ -1,3 +1,4 @@
+using ABR.Application.DTOs.Booking;
 using ABR.Application.DTOs.MasterData;
 
 namespace ABR.Application.Interfaces;
@@ -39,9 +40,19 @@ public interface IMainLedgerService
 public interface ISubLedgerService
 {
     Task<IReadOnlyList<SubLedgerDto>> GetByMainLedgerAsync(Guid mainLedgerId, CancellationToken cancellationToken = default);
+    Task<PagedResultDto<SubLedgerDto>> GetBySiteAsync(Guid siteId, Guid? mainLedgerId = null, int page = 1, int pageSize = 25, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SubLedgerDto>> SearchByFlatNoAsync(Guid siteId, string flatNo, CancellationToken cancellationToken = default);
     Task<SubLedgerDto> CreateAsync(CreateSubLedgerDto dto, CancellationToken cancellationToken = default);
     Task<SubLedgerDto?> UpdateAsync(Guid id, CreateSubLedgerDto dto, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+public interface ISub2LedgerService
+{
+    Task<IReadOnlyList<Sub2LedgerDto>> GetBySubLedgerAsync(Guid subLedgerId, CancellationToken cancellationToken = default);
+    Task<PagedResultDto<Sub2LedgerDto>> GetBySiteAsync(Guid siteId, Guid? mainLedgerId = null, Guid? subLedgerId = null, int page = 1, int pageSize = 25, CancellationToken cancellationToken = default);
+    Task<Sub2LedgerDto> CreateAsync(CreateSub2LedgerDto dto, CancellationToken cancellationToken = default);
+    Task<Sub2LedgerDto?> UpdateAsync(Guid id, CreateSub2LedgerDto dto, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
 

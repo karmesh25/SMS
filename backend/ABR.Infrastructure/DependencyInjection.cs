@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IFlatService, FlatService>();
         services.AddScoped<IMainLedgerService, MainLedgerService>();
         services.AddScoped<ISubLedgerService, SubLedgerService>();
+        services.AddScoped<ISub2LedgerService, Sub2LedgerService>();
         services.AddScoped<IConditionService, ConditionService>();
         services.AddScoped<IBankAccountService, BankAccountService>();
         services.AddScoped<IBrokerService, BrokerService>();

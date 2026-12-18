@@ -11,14 +11,12 @@ public class DailyEntryServiceTests
     public async Task GetProfitAsync_ComputesAavakMinusJavak()
     {
         await using var context = TestDbContextFactory.Create();
-        var siteId = Guid.NewGuid();
-        var mainLedgerId = Guid.NewGuid();
-        var subLedgerId = Guid.NewGuid();
+        var (siteId, mainId, subId, sub2Id) = await SeedLedgersAsync(context);
 
         context.DailyEntries.AddRange(
-            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 150_000, MainLedgerId = mainLedgerId, SubLedgerId = subLedgerId, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) },
-            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 50_000, MainLedgerId = mainLedgerId, SubLedgerId = subLedgerId, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) },
-            new DailyEntry { SiteId = siteId, EntryType = "javak", Amount = 80_000, MainLedgerId = mainLedgerId, SubLedgerId = subLedgerId, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) });
+            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 150_000, MainLedgerId = mainId, SubLedgerId = subId, Sub2LedgerId = sub2Id, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) },
+            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 50_000, MainLedgerId = mainId, SubLedgerId = subId, Sub2LedgerId = sub2Id, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) },
+            new DailyEntry { SiteId = siteId, EntryType = "javak", Amount = 80_000, MainLedgerId = mainId, SubLedgerId = subId, Sub2LedgerId = sub2Id, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) });
         await context.SaveChangesAsync();
 
         var audit = new Mock<IAuditLogService>();
@@ -35,13 +33,11 @@ public class DailyEntryServiceTests
     public async Task GetProfitAsync_IgnoresDeletedEntries()
     {
         await using var context = TestDbContextFactory.Create();
-        var siteId = Guid.NewGuid();
-        var mainLedgerId = Guid.NewGuid();
-        var subLedgerId = Guid.NewGuid();
+        var (siteId, mainId, subId, sub2Id) = await SeedLedgersAsync(context);
 
         context.DailyEntries.AddRange(
-            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 100_000, MainLedgerId = mainLedgerId, SubLedgerId = subLedgerId, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) },
-            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 999_999, MainLedgerId = mainLedgerId, SubLedgerId = subLedgerId, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow), IsDeleted = true });
+            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 100_000, MainLedgerId = mainId, SubLedgerId = subId, Sub2LedgerId = sub2Id, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow) },
+            new DailyEntry { SiteId = siteId, EntryType = "aavak", Amount = 999_999, MainLedgerId = mainId, SubLedgerId = subId, Sub2LedgerId = sub2Id, EntryDate = DateOnly.FromDateTime(DateTime.UtcNow), IsDeleted = true });
         await context.SaveChangesAsync();
 
         var audit = new Mock<IAuditLogService>();
@@ -65,5 +61,19 @@ public class DailyEntryServiceTests
         Assert.Equal(0m, profit.TotalAavak);
         Assert.Equal(0m, profit.TotalJavak);
         Assert.Equal(0m, profit.Profit);
+    }
+
+    private static async Task<(Guid SiteId, Guid MainId, Guid SubId, Guid Sub2Id)> SeedLedgersAsync(Persistence.AbrDbContext context)
+    {
+        var siteId = Guid.NewGuid();
+        var main = new MainLedger { SiteId = siteId, LedgerName = "MAIN" };
+        var sub = new SubLedger { MainLedger = main, LedgerName = "SUB" };
+        var sub2 = new Sub2Ledger { SubLedger = sub, LedgerName = "General" };
+        context.Sites.Add(new Site { Id = siteId, SiteName = "Test", IsActive = true });
+        context.MainLedgers.Add(main);
+        context.SubLedgers.Add(sub);
+        context.Sub2Ledgers.Add(sub2);
+        await context.SaveChangesAsync();
+        return (siteId, main.Id, sub.Id, sub2.Id);
     }
 }

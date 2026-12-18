@@ -26,7 +26,8 @@ export function matchesDailyEntrySearch(entry: DailyEntry, query: string): boole
 
   const main = (entry.mainLedgerName ?? '').toLowerCase();
   const sub = (entry.subLedgerName ?? '').toLowerCase();
-  if (main.includes(q) || sub.includes(q)) return true;
+  const sub2 = (entry.sub2LedgerName ?? '').toLowerCase();
+  if (main.includes(q) || sub.includes(q) || sub2.includes(q)) return true;
 
   const amountRaw = String(entry.amount);
   const amountDisplay = formatDisplayAmount(entry.amount);

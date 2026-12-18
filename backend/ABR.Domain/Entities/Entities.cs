@@ -110,9 +110,19 @@ public class SubLedger : BaseEntity
 
     public MainLedger MainLedger { get; set; } = null!;
     public Flat? Flat { get; set; }
+    public ICollection<Sub2Ledger> Sub2Ledgers { get; set; } = new List<Sub2Ledger>();
     public ICollection<DailyEntry> DailyEntries { get; set; } = new List<DailyEntry>();
     public ICollection<JournalVoucherLine> JournalVoucherLines { get; set; } = new List<JournalVoucherLine>();
     public ICollection<Booking> MemberBookings { get; set; } = new List<Booking>();
+}
+
+public class Sub2Ledger : BaseEntity
+{
+    public Guid SubLedgerId { get; set; }
+    public string LedgerName { get; set; } = string.Empty;
+
+    public SubLedger SubLedger { get; set; } = null!;
+    public ICollection<DailyEntry> DailyEntries { get; set; } = new List<DailyEntry>();
 }
 
 public class BankAccount : BaseEntity
@@ -217,6 +227,7 @@ public class DailyEntry : SoftDeleteEntity
     public DateOnly EntryDate { get; set; }
     public Guid MainLedgerId { get; set; }
     public Guid SubLedgerId { get; set; }
+    public Guid? Sub2LedgerId { get; set; }
     public decimal Amount { get; set; }
     public string CashBank { get; set; } = "Cash";
     public string? Description { get; set; }
@@ -224,6 +235,7 @@ public class DailyEntry : SoftDeleteEntity
     public Site Site { get; set; } = null!;
     public MainLedger MainLedger { get; set; } = null!;
     public SubLedger SubLedger { get; set; } = null!;
+    public Sub2Ledger? Sub2Ledger { get; set; }
 }
 
 public class JournalVoucher : SoftDeleteEntity

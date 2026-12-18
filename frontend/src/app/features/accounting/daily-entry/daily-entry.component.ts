@@ -34,6 +34,7 @@ import {
 
 interface MainLedger { id: string; ledgerName: string; }
 interface SubLedger { id: string; ledgerName: string; flatNo?: string; }
+interface Sub2Ledger { id: string; ledgerName: string; }
 interface BankRow { id: string; bankName: string; accountNo: string; }
 
 type DateRangePreset = '7d' | '30d' | '3m' | 'custom';
@@ -110,6 +111,12 @@ const DEFAULT_DATE_RANGE = rangeForPreset('7d');
         label="Sub Ledger"
         formControlName="subLedgerId"
         [options]="subLedgerOptions()"
+        subscriptSizing="dynamic"
+        (selectionChange)="onSubChange()" />
+      <app-searchable-select
+        label="Sub-2 Ledger"
+        formControlName="sub2LedgerId"
+        [options]="sub2LedgerOptions()"
         subscriptSizing="dynamic" />
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Amount</mat-label>
@@ -216,6 +223,14 @@ const DEFAULT_DATE_RANGE = rangeForPreset('7d');
               }
             </td>
           </ng-container>
+          <ng-container matColumnDef="sub2LedgerName">
+            <th mat-header-cell *matHeaderCellDef>Sub-2</th>
+            <td mat-cell *matCellDef="let row" [class.tree-child]="row.kind === 'entry'">
+              @if (row.kind === 'entry') {
+                {{ row.entry.sub2LedgerName }}
+              }
+            </td>
+          </ng-container>
           <ng-container matColumnDef="amount">
             <th mat-header-cell *matHeaderCellDef>Amount</th>
             <td mat-cell *matCellDef="let row">
@@ -283,6 +298,14 @@ const DEFAULT_DATE_RANGE = rangeForPreset('7d');
             <td mat-cell *matCellDef="let row" [class.tree-child]="row.kind === 'entry'">
               @if (row.kind === 'entry') {
                 {{ row.entry.subLedgerName }}
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="javak_sub2LedgerName">
+            <th mat-header-cell *matHeaderCellDef>Sub-2</th>
+            <td mat-cell *matCellDef="let row" [class.tree-child]="row.kind === 'entry'">
+              @if (row.kind === 'entry') {
+                {{ row.entry.sub2LedgerName }}
               }
             </td>
           </ng-container>
@@ -519,6 +542,7 @@ export class DailyEntryComponent implements OnInit {
   siteId: string | null = null;
   readonly mainLedgers = signal<MainLedger[]>([]);
   readonly subLedgers = signal<SubLedger[]>([]);
+  readonly sub2Ledgers = signal<Sub2Ledger[]>([]);
   banks: BankRow[] = [];
   readonly aavakEntries = signal<DailyEntry[]>([]);
   readonly javakEntries = signal<DailyEntry[]>([]);
@@ -528,11 +552,12 @@ export class DailyEntryComponent implements OnInit {
   readonly dateTo = signal(DEFAULT_DATE_RANGE.dateTo);
   readonly expandedMainIds = signal<ReadonlySet<string>>(new Set());
   profit: ProfitSummary | null = null;
-  cols = ['entryDate', 'mainLedgerName', 'subLedgerName', 'amount', 'description', 'actions'];
+  cols = ['entryDate', 'mainLedgerName', 'subLedgerName', 'sub2LedgerName', 'amount', 'description', 'actions'];
   javakCols = [
     'javak_entryDate',
     'javak_mainLedgerName',
     'javak_subLedgerName',
+    'javak_sub2LedgerName',
     'javak_amount',
     'javak_description',
     'javak_actions'
@@ -558,11 +583,16 @@ export class DailyEntryComponent implements OnInit {
     this.subLedgers().map((s) => ({ value: s.id, label: this.subLedgerLabel(s) }))
   );
 
+  readonly sub2LedgerOptions = computed<SelectOption<string>[]>(() =>
+    this.sub2Ledgers().map((s) => ({ value: s.id, label: s.ledgerName }))
+  );
+
   form = this.fb.nonNullable.group({
     entryType: ['aavak', Validators.required],
     entryDate: [new Date().toISOString().slice(0, 10), Validators.required],
     mainLedgerId: ['', Validators.required],
     subLedgerId: ['', Validators.required],
+    sub2LedgerId: [''],
     amount: [0, [Validators.required, Validators.min(0.01)]],
     cashBank: ['Cash', Validators.required],
     description: ['', Validators.maxLength(200)]
@@ -637,6 +667,7 @@ export class DailyEntryComponent implements OnInit {
         if (r.success) {
           this.mainLedgers.set(r.data as MainLedger[]);
           this.subLedgers.set([]);
+          this.sub2Ledgers.set([]);
         }
       }
     });
@@ -680,7 +711,24 @@ export class DailyEntryComponent implements OnInit {
     this.masterData.getSubLedgers(mainId).subscribe({
       next: (r) => { if (r.success) this.subLedgers.set(r.data as SubLedger[]); }
     });
-    this.form.patchValue({ subLedgerId: '' });
+    this.sub2Ledgers.set([]);
+    this.form.patchValue({ subLedgerId: '', sub2LedgerId: '' });
+  }
+
+  onSubChange(): void {
+    const subId = this.form.value.subLedgerId;
+    if (!subId) {
+      this.sub2Ledgers.set([]);
+      this.form.patchValue({ sub2LedgerId: '' });
+      return;
+    }
+    this.masterData.getSub2Ledgers(subId).subscribe({
+      next: (r) => {
+        if (!r.success) return;
+        this.sub2Ledgers.set(r.data as Sub2Ledger[]);
+        this.form.patchValue({ sub2LedgerId: '' });
+      }
+    });
   }
 
   subLedgerLabel(s: SubLedger): string {
@@ -691,11 +739,16 @@ export class DailyEntryComponent implements OnInit {
   submit(): void {
     if (!this.siteId) return;
     const raw = this.form.getRawValue();
-    this.dailyEntryService.create({ ...raw, siteId: this.siteId }).subscribe({
+    const body = {
+      ...raw,
+      siteId: this.siteId,
+      sub2LedgerId: raw.sub2LedgerId ? raw.sub2LedgerId : null
+    };
+    this.dailyEntryService.create(body).subscribe({
       next: (r) => {
         if (r.success) {
           this.toast.success('Entry posted');
-          this.form.patchValue({ amount: 0, description: '' });
+          this.form.patchValue({ amount: 0, description: '', sub2LedgerId: '' });
           this.loadEntries();
           this.loadProfit();
         }

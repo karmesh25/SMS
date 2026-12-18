@@ -18,7 +18,7 @@ function redirectToLicenseExpired(router: Router): void {
 }
 
 function isLicenseExpiredError(error: HttpErrorResponse): boolean {
-  if (error.status !== 403) {
+  if (error.status !== 403 && error.status !== 423) {
     return false;
   }
 
@@ -26,12 +26,16 @@ function isLicenseExpiredError(error: HttpErrorResponse): boolean {
   return typeof message === 'string' && message === LICENSE_EXPIRED_MESSAGE;
 }
 
+function shouldStayOnLogin(url: string): boolean {
+  return url.includes('/auth/login') || url.includes('/license/status');
+}
+
 export const licenseInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (isLicenseExpiredError(error) && !req.url.includes('/license/status')) {
+      if (isLicenseExpiredError(error) && !shouldStayOnLogin(req.url)) {
         redirectToLicenseExpired(router);
       }
 

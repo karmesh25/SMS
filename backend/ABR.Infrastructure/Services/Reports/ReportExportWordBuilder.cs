@@ -62,8 +62,8 @@ internal static class ReportExportWordBuilder
     {
         var headers = new[]
         {
-            "Date", "Aavak Ledger", "Aavak Sub", "Aavak Flat", "Aavak Cash/Bank", "Aavak Amt", "Aavak Desc",
-            "Javak Ledger", "Javak Sub", "Javak Cash/Bank", "Javak Amt", "Javak Desc"
+            "Date", "Aavak Ledger", "Aavak Sub", "Aavak Sub-2", "Aavak Flat", "Aavak Cash/Bank", "Aavak Amt", "Aavak Desc",
+            "Javak Ledger", "Javak Sub", "Javak Sub-2", "Javak Cash/Bank", "Javak Amt", "Javak Desc"
         };
         var table = CreateTable(headers.Length);
         AddHeaderRow(table, headers);
@@ -71,9 +71,9 @@ internal static class ReportExportWordBuilder
         {
             AddDataRow(table,
                 ReportExportHelpers.FormatDate(r.Date),
-                r.AavakLedger, r.AavakSubLedger, r.AavakFlatNo, r.AavakCashBank,
+                r.AavakLedger, r.AavakSubLedger, r.AavakSub2Ledger, r.AavakFlatNo, r.AavakCashBank,
                 ReportExportHelpers.FormatIndianAmount(r.AavakAmount), r.AavakDescription,
-                r.JavakLedger, r.JavakSubLedger, r.JavakCashBank,
+                r.JavakLedger, r.JavakSubLedger, r.JavakSub2Ledger, r.JavakCashBank,
                 ReportExportHelpers.FormatIndianAmount(r.JavakAmount), r.JavakDescription);
         }
 

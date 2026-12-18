@@ -10,7 +10,7 @@ export interface LicenseStatus {
   message: string;
 }
 
-export const LICENSE_EXPIRED_MESSAGE = 'License expired. Please contact your administrator.';
+export const LICENSE_EXPIRED_MESSAGE = 'The licence is expire.';
 
 @Injectable({ providedIn: 'root' })
 export class LicenseService {
@@ -48,7 +48,8 @@ export class LicenseService {
 export function licenseInitializer(licenseService: LicenseService): () => Promise<void> {
   return async () => {
     const valid = await licenseService.checkStatus();
-    if (!valid && !window.location.pathname.startsWith('/license-expired')) {
+    const path = window.location.pathname;
+    if (!valid && !path.startsWith('/login') && !path.startsWith('/license-expired')) {
       window.location.href = '/license-expired';
     }
   };

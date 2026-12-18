@@ -31,15 +31,11 @@ export const guestGuard: CanActivateFn = () => {
   const licenseService = inject(LicenseService);
   const router = inject(Router);
 
-  if (!licenseService.isValid()) {
-    return router.createUrlTree(['/license-expired']);
-  }
-
   if (!deviceService.isVerified()) {
     return router.createUrlTree(['/unauthorized-device']);
   }
 
-  if (authService.isLoggedIn()) {
+  if (licenseService.isValid() && authService.isLoggedIn()) {
     return router.createUrlTree(['/dashboard']);
   }
 

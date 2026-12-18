@@ -35,6 +35,8 @@ public sealed class DailyEntryService : IDailyEntryService
             q = q.Where(e => e.MainLedgerId == filter.MainLedgerId.Value);
         if (filter.SubLedgerId.HasValue)
             q = q.Where(e => e.SubLedgerId == filter.SubLedgerId.Value);
+        if (filter.Sub2LedgerId.HasValue)
+            q = q.Where(e => e.Sub2LedgerId == filter.Sub2LedgerId.Value);
         if (filter.DateFrom.HasValue)
             q = q.Where(e => e.EntryDate >= filter.DateFrom.Value);
         if (filter.DateTo.HasValue)
@@ -74,6 +76,7 @@ public sealed class DailyEntryService : IDailyEntryService
             EntryDate = dto.EntryDate,
             MainLedgerId = dto.MainLedgerId,
             SubLedgerId = dto.SubLedgerId,
+            Sub2LedgerId = dto.Sub2LedgerId,
             Amount = dto.Amount,
             CashBank = dto.CashBank,
             Description = dto.Description
@@ -97,6 +100,7 @@ public sealed class DailyEntryService : IDailyEntryService
             entry.EntryDate,
             entry.MainLedgerId,
             entry.SubLedgerId,
+            entry.Sub2LedgerId,
             entry.Amount,
             entry.CashBank,
             entry.Description
@@ -107,6 +111,7 @@ public sealed class DailyEntryService : IDailyEntryService
         entry.EntryDate = dto.EntryDate;
         entry.MainLedgerId = dto.MainLedgerId;
         entry.SubLedgerId = dto.SubLedgerId;
+        entry.Sub2LedgerId = dto.Sub2LedgerId;
         entry.Amount = dto.Amount;
         entry.CashBank = dto.CashBank;
         entry.Description = dto.Description;
@@ -207,6 +212,7 @@ public sealed class DailyEntryService : IDailyEntryService
 
     public async Task CreateFromInstallmentAsync(Guid siteId, Guid mainLedgerId, Guid subLedgerId, decimal amount, DateOnly entryDate, string milestoneName, Guid? userId, CancellationToken cancellationToken = default)
     {
+        var sub2Id = await EnsureGeneralSub2Async(subLedgerId, cancellationToken);
         await CreateAsync(new CreateDailyEntryDto
         {
             SiteId = siteId,
@@ -214,16 +220,31 @@ public sealed class DailyEntryService : IDailyEntryService
             EntryDate = entryDate,
             MainLedgerId = mainLedgerId,
             SubLedgerId = subLedgerId,
+            Sub2LedgerId = sub2Id,
             Amount = amount,
             CashBank = CashLabel,
             Description = $"Installment: {milestoneName}"
         }, userId, cancellationToken);
     }
 
+    private async Task<Guid> EnsureGeneralSub2Async(Guid subLedgerId, CancellationToken cancellationToken)
+    {
+        var existing = await _context.Sub2Ledgers
+            .FirstOrDefaultAsync(s => s.SubLedgerId == subLedgerId && s.LedgerName == "General", cancellationToken);
+        if (existing is not null)
+            return existing.Id;
+
+        var created = new Sub2Ledger { SubLedgerId = subLedgerId, LedgerName = "General" };
+        _context.Sub2Ledgers.Add(created);
+        await _context.SaveChangesAsync(cancellationToken);
+        return created.Id;
+    }
+
     private IQueryable<DailyEntry> BaseQuery() =>
         _context.DailyEntries
             .Include(e => e.MainLedger)
-            .Include(e => e.SubLedger).ThenInclude(s => s.Flat);
+            .Include(e => e.SubLedger).ThenInclude(s => s.Flat)
+            .Include(e => e.Sub2Ledger);
 
     private static DailyEntryDto MapEntry(DailyEntry e) => new()
     {
@@ -235,6 +256,8 @@ public sealed class DailyEntryService : IDailyEntryService
         MainLedgerName = e.MainLedger.LedgerName,
         SubLedgerId = e.SubLedgerId,
         SubLedgerName = e.SubLedger.LedgerName,
+        Sub2LedgerId = e.Sub2LedgerId,
+        Sub2LedgerName = e.Sub2Ledger?.LedgerName ?? string.Empty,
         FlatNo = e.SubLedger.Flat?.FlatNo,
         Amount = e.Amount,
         CashBank = e.CashBank,

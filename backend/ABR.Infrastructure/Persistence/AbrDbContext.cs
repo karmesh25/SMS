@@ -19,6 +19,7 @@ public class AbrDbContext : DbContext
     public DbSet<Flat> Flats => Set<Flat>();
     public DbSet<MainLedger> MainLedgers => Set<MainLedger>();
     public DbSet<SubLedger> SubLedgers => Set<SubLedger>();
+    public DbSet<Sub2Ledger> Sub2Ledgers => Set<Sub2Ledger>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Condition> Conditions => Set<Condition>();
@@ -52,6 +53,7 @@ public class AbrDbContext : DbContext
         ConfigureFlat(modelBuilder);
         ConfigureMainLedger(modelBuilder);
         ConfigureSubLedger(modelBuilder);
+        ConfigureSub2Ledger(modelBuilder);
         ConfigureBankAccount(modelBuilder);
         ConfigureBroker(modelBuilder);
         ConfigureCondition(modelBuilder);
@@ -255,6 +257,20 @@ public class AbrDbContext : DbContext
         entity.HasOne(e => e.Flat).WithMany(f => f.SubLedgers).HasForeignKey(e => e.FlatId).OnDelete(DeleteBehavior.SetNull);
     }
 
+    private static void ConfigureSub2Ledger(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<Sub2Ledger>();
+        entity.ToTable("sub2_ledgers");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");
+        entity.Property(e => e.SubLedgerId).HasColumnName("sub_ledger_id");
+        entity.Property(e => e.LedgerName).HasColumnName("ledger_name").HasMaxLength(200).IsRequired();
+        entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+        entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+        entity.HasOne(e => e.SubLedger).WithMany(s => s.Sub2Ledgers).HasForeignKey(e => e.SubLedgerId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasIndex(e => new { e.SubLedgerId, e.LedgerName });
+    }
+
     private static void ConfigureBankAccount(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<BankAccount>();
@@ -387,6 +403,7 @@ public class AbrDbContext : DbContext
         entity.Property(e => e.EntryDate).HasColumnName("entry_date");
         entity.Property(e => e.MainLedgerId).HasColumnName("main_ledger_id");
         entity.Property(e => e.SubLedgerId).HasColumnName("sub_ledger_id");
+        entity.Property(e => e.Sub2LedgerId).HasColumnName("sub2_ledger_id").IsRequired(false);
         entity.Property(e => e.Amount).HasColumnName("amount").HasColumnType("decimal(15,2)");
         entity.Property(e => e.CashBank).HasColumnName("cash_bank");
         entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(200);
@@ -397,8 +414,10 @@ public class AbrDbContext : DbContext
         entity.HasOne(e => e.Site).WithMany(s => s.DailyEntries).HasForeignKey(e => e.SiteId).OnDelete(DeleteBehavior.Cascade);
         entity.HasOne(e => e.MainLedger).WithMany(m => m.DailyEntries).HasForeignKey(e => e.MainLedgerId).OnDelete(DeleteBehavior.Restrict);
         entity.HasOne(e => e.SubLedger).WithMany(s => s.DailyEntries).HasForeignKey(e => e.SubLedgerId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(e => e.Sub2Ledger).WithMany(s => s.DailyEntries).HasForeignKey(e => e.Sub2LedgerId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(e => new { e.SiteId, e.EntryDate, e.EntryType, e.IsDeleted });
         entity.HasIndex(e => new { e.SiteId, e.MainLedgerId, e.SubLedgerId });
+        entity.HasIndex(e => e.Sub2LedgerId);
     }
 
     private static void ConfigureJournalVoucher(ModelBuilder modelBuilder)

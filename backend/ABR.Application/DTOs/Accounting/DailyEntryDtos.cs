@@ -7,6 +7,7 @@ public class CreateDailyEntryDto
     public DateOnly EntryDate { get; set; }
     public Guid MainLedgerId { get; set; }
     public Guid SubLedgerId { get; set; }
+    public Guid? Sub2LedgerId { get; set; }
     public decimal Amount { get; set; }
     public string CashBank { get; set; } = "Cash";
     public string? Description { get; set; }
@@ -18,6 +19,7 @@ public class UpdateDailyEntryDto
     public DateOnly EntryDate { get; set; }
     public Guid MainLedgerId { get; set; }
     public Guid SubLedgerId { get; set; }
+    public Guid? Sub2LedgerId { get; set; }
     public decimal Amount { get; set; }
     public string CashBank { get; set; } = "Cash";
     public string? Description { get; set; }
@@ -33,6 +35,8 @@ public class DailyEntryDto
     public string MainLedgerName { get; set; } = string.Empty;
     public Guid SubLedgerId { get; set; }
     public string SubLedgerName { get; set; } = string.Empty;
+    public Guid? Sub2LedgerId { get; set; }
+    public string Sub2LedgerName { get; set; } = string.Empty;
     public string? FlatNo { get; set; }
     public decimal Amount { get; set; }
     public string CashBank { get; set; } = string.Empty;
@@ -45,6 +49,7 @@ public class DailyEntryFilterDto
     public string? EntryType { get; set; }
     public Guid? MainLedgerId { get; set; }
     public Guid? SubLedgerId { get; set; }
+    public Guid? Sub2LedgerId { get; set; }
     public string? FlatNo { get; set; }
     public DateOnly? DateFrom { get; set; }
     public DateOnly? DateTo { get; set; }
