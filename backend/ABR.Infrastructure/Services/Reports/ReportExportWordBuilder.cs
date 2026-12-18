@@ -100,7 +100,7 @@ internal static class ReportExportWordBuilder
         body.Append(javakTable);
         AddParagraph(body, string.Empty);
 
-        AddParagraph(body, $"{(data.Profit >= 0 ? "Net Profit" : "Net Loss")}: {ReportExportHelpers.FormatIndianAmount(Math.Abs(data.Profit))}", bold: true);
+        AddParagraph(body, $"{(data.Profit >= 0 ? "Net Profit" : "Net Loss")}: {ReportExportHelpers.FormatIndianAmount(data.Profit)}", bold: true);
     }
 
     private static void BuildTillDate(Body body, IReadOnlyList<TillDateReportRowDto> rows)

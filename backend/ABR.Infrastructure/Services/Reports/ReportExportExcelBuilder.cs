@@ -135,7 +135,7 @@ internal static class ReportExportExcelBuilder
 
         ws.Cell(row, 1).Value = data.Profit >= 0 ? "Net Profit" : "Net Loss";
         ws.Cell(row, 1).Style.Font.Bold = true;
-        ws.Cell(row, 2).Value = ReportExportHelpers.FormatIndianAmount(Math.Abs(data.Profit));
+        ws.Cell(row, 2).Value = ReportExportHelpers.FormatIndianAmount(data.Profit);
         ws.Cell(row, 2).Style.Font.Bold = true;
         row++;
     }

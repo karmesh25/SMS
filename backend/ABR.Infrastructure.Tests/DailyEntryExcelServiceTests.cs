@@ -78,7 +78,7 @@ public class DailyEntryExcelServiceTests
             // no CREDIT/DEBIT — skipped
             ws.Cell(3, 1).Value = "02/02/26";
             ws.Cell(3, 2).Value = "INT";
-            ws.Cell(3, 7).Value = 50m; // DEBIT
+            ws.Cell(3, 6).Value = 50m; // CREDIT = aavak
         });
 
         using var stream = new MemoryStream(bytes);
@@ -88,6 +88,7 @@ public class DailyEntryExcelServiceTests
         Assert.Single(validRows);
         Assert.Equal(new DateOnly(2026, 2, 2), validRows[0].EntryDate);
         Assert.Equal(50_000m, validRows[0].Amount);
+        Assert.Equal("aavak", validRows[0].EntryType);
     }
 
     [Fact]
@@ -102,7 +103,7 @@ public class DailyEntryExcelServiceTests
             ws.Cell(2, 3).Value = "PARTH";
             ws.Cell(2, 4).Value = string.Empty; // blank SUB-2
             ws.Cell(2, 5).Value = longRemark;
-            ws.Cell(2, 7).Value = 25m;
+            ws.Cell(2, 6).Value = 25m; // CREDIT = aavak
         });
 
         using var stream = new MemoryStream(bytes);
@@ -113,6 +114,7 @@ public class DailyEntryExcelServiceTests
         Assert.Equal(string.Empty, validRows[0].Sub2LedgerName);
         Assert.Equal(200, validRows[0].Description!.Length);
         Assert.Equal(25_000m, validRows[0].Amount);
+        Assert.Equal("aavak", validRows[0].EntryType);
     }
 
     [Fact]
@@ -124,7 +126,7 @@ public class DailyEntryExcelServiceTests
             ws.Cell(2, 1).Value = "01-Feb-26";
             ws.Cell(2, 2).Value = "UNN";
             ws.Cell(2, 3).Value = "PARTH";
-            ws.Cell(2, 7).Value = 111.681m; // display-scaled DEBIT
+            ws.Cell(2, 6).Value = 111.681m; // display-scaled CREDIT = aavak
         });
 
         using var stream = new MemoryStream(bytes);
@@ -151,7 +153,7 @@ public class DailyEntryExcelServiceTests
             ws.Cell(2, 2).Value = "UNN";
             ws.Cell(2, 3).Value = "PARTH";
             ws.Cell(2, 4).Value = "DASTAVEJ";
-            ws.Cell(2, 7).Value = 100m; // DEBIT = aavak
+            ws.Cell(2, 6).Value = 100m; // CREDIT = aavak
         });
 
         var service = CreateExcelService(context);
@@ -181,7 +183,7 @@ public class DailyEntryExcelServiceTests
             ws.Cell(2, 2).Value = "UNN";
             ws.Cell(2, 3).Value = "PARTH";
             // blank SUB-2
-            ws.Cell(2, 7).Value = 100m;
+            ws.Cell(2, 6).Value = 100m; // CREDIT = aavak
         });
 
         var service = CreateExcelService(context);
@@ -191,6 +193,7 @@ public class DailyEntryExcelServiceTests
         Assert.Equal(1, result.ImportedCount);
         Assert.Equal(0, result.FailedCount);
         var entry = Assert.Single(context.DailyEntries);
+        Assert.Equal("aavak", entry.EntryType);
         Assert.Null(entry.Sub2LedgerId);
         // Creating a Sub still seeds a General Sub-2, but entry itself has no Sub-2
         Assert.Contains(context.Sub2Ledgers, s => s.LedgerName == "General");
@@ -239,7 +242,12 @@ public class DailyEntryExcelServiceTests
 
         using var workbook = new XLWorkbook(new MemoryStream(file.Content));
         var ws = workbook.Worksheet(1);
+        // CREDIT = aavak, DEBIT = javak; BALANCE = credit - debit
+        Assert.Equal(0.1m, ws.Cell(2, 6).GetValue<decimal>());
+        Assert.Equal(string.Empty, ws.Cell(2, 7).GetFormattedString().Trim());
         Assert.Equal(0.1m, ws.Cell(2, 8).GetValue<decimal>());
+        Assert.Equal(string.Empty, ws.Cell(3, 6).GetFormattedString().Trim());
+        Assert.Equal(0.1m, ws.Cell(3, 7).GetValue<decimal>());
         Assert.Equal(0m, ws.Cell(3, 8).GetValue<decimal>());
     }
 

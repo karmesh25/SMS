@@ -76,23 +76,23 @@ internal static class DailyEntryExcelParser
 
         StyleHeaderRow(ws, 2);
 
-        // DEBIT = Aavak (receipt)
+        // CREDIT = Aavak (receipt)
         ws.Cell(3, 1).Value = "01-Feb-26";
         ws.Cell(3, 2).Value = "UNN";
         ws.Cell(3, 3).Value = "PARTH";
         ws.Cell(3, 4).Value = "General";
         ws.Cell(3, 5).Value = "1 ST INS PETE";
-        ws.Cell(3, 6).Value = string.Empty;
-        ws.Cell(3, 7).Value = 100.000m;
+        ws.Cell(3, 6).Value = 100.000m;
+        ws.Cell(3, 7).Value = string.Empty;
 
-        // CREDIT = Javak (payment)
+        // DEBIT = Javak (payment)
         ws.Cell(4, 1).Value = "01-Feb-26";
         ws.Cell(4, 2).Value = "INT";
         ws.Cell(4, 3).Value = "PARTH";
         ws.Cell(4, 4).Value = "General";
         ws.Cell(4, 5).Value = "1% 6 MONTH MATE";
-        ws.Cell(4, 6).Value = 100.000m;
-        ws.Cell(4, 7).Value = string.Empty;
+        ws.Cell(4, 6).Value = string.Empty;
+        ws.Cell(4, 7).Value = 100.000m;
 
         ws.Columns().AdjustToContents();
         using var ms = new MemoryStream();
@@ -113,10 +113,10 @@ internal static class DailyEntryExcelParser
         decimal balance = 0;
         foreach (var row in rows)
         {
-            // DEBIT = aavak (receipt), CREDIT = javak (payment)
-            var debit = row.EntryType == "aavak" ? row.Amount : 0m;
-            var credit = row.EntryType == "javak" ? row.Amount : 0m;
-            balance += debit - credit;
+            // CREDIT = aavak (receipt), DEBIT = javak (payment)
+            var credit = row.EntryType == "aavak" ? row.Amount : 0m;
+            var debit = row.EntryType == "javak" ? row.Amount : 0m;
+            balance += credit - debit;
 
             ws.Cell(rowNum, 1).Value = row.EntryDate.ToString("dd-MMM-yy", CultureInfo.InvariantCulture);
             ws.Cell(rowNum, 2).Value = row.MainLedgerName;
@@ -237,19 +237,19 @@ internal static class DailyEntryExcelParser
         if (credit <= 0 && debit <= 0)
             return (null, "Either CREDIT or DEBIT must be greater than zero.");
 
-        // CREDIT = javak (payment), DEBIT = aavak (receipt)
+        // CREDIT = aavak (receipt), DEBIT = javak (payment)
         // Sheet amounts are display-scaled (÷1000); store full rupees.
         string entryType;
         decimal scaledAmount;
-        if (debit > 0)
+        if (credit > 0)
         {
             entryType = "aavak";
-            scaledAmount = debit;
+            scaledAmount = credit;
         }
         else
         {
             entryType = "javak";
-            scaledAmount = credit;
+            scaledAmount = debit;
         }
 
         return (new ParsedDailyEntryImportRow

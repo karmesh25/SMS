@@ -53,9 +53,9 @@ internal static class DailyEntryLedgerPdfBuilder
                     decimal balance = 0;
                     foreach (var row in rows)
                     {
-                        var debit = row.EntryType == "aavak" ? row.Amount : 0m;
-                        var credit = row.EntryType == "javak" ? row.Amount : 0m;
-                        balance += debit - credit;
+                        var credit = row.EntryType == "aavak" ? row.Amount : 0m;
+                        var debit = row.EntryType == "javak" ? row.Amount : 0m;
+                        balance += credit - debit;
 
                         table.Cell().Element(BodyCell).Text(row.EntryDate.ToString("dd-MM-yyyy"));
                         table.Cell().Element(BodyCell).Text(row.MainLedgerName);

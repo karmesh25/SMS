@@ -148,7 +148,7 @@ internal static class ReportExportPdfBuilder
                 r.ConstantItem(80).AlignRight().Text(ReportExportHelpers.FormatIndianAmount(data.TotalJavak)).Bold();
             });
 
-            col.Item().PaddingTop(10).Text($"{(data.Profit >= 0 ? "Net Profit" : "Net Loss")}: {ReportExportHelpers.FormatIndianAmount(Math.Abs(data.Profit))}").Bold();
+            col.Item().PaddingTop(10).Text($"{(data.Profit >= 0 ? "Net Profit" : "Net Loss")}: {ReportExportHelpers.FormatIndianAmount(data.Profit)}").Bold();
         });
     }
 
