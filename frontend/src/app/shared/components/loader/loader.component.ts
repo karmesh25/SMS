@@ -14,6 +14,9 @@ import { LoaderService } from '../../../core/services/loader.service';
           <div class="loader-dots" aria-label="Loading">
             <span></span><span></span><span></span>
           </div>
+          @if (loader.message(); as msg) {
+            <p class="loader-message">{{ msg }}</p>
+          }
         </div>
       </div>
     }
@@ -36,6 +39,15 @@ import { LoaderService } from '../../../core/services/loader.service';
       flex-direction: column;
       align-items: center;
       gap: 1rem;
+    }
+
+    .loader-message {
+      margin: 0;
+      max-width: 16rem;
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--abr-primary-strong);
     }
 
     .loader-ring {

@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { map } from 'rxjs';
+import { finalize, map } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -17,6 +17,7 @@ import { DailyEntry, DailyEntryService, ProfitSummary } from '../../../core/serv
 import { MasterDataService } from '../../../core/services/master-data.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { LoaderService } from '../../../core/services/loader.service';
 import { FileDownloadOutcome, FileDownloadService } from '../../../core/services/file-download.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { BalanceDialogComponent } from './balance-dialog.component';
@@ -530,6 +531,7 @@ export class DailyEntryComponent implements OnInit {
   private readonly masterData = inject(MasterDataService);
   private readonly siteContext = inject(SiteContextService);
   private readonly toast = inject(ToastService);
+  private readonly loader = inject(LoaderService);
   private readonly fileDownloads = inject(FileDownloadService);
   private readonly dialog = inject(MatDialog);
   private readonly breakpointObserver = inject(BreakpointObserver);
@@ -790,12 +792,17 @@ export class DailyEntryComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || !this.siteId) return;
+    if (!file || !this.siteId || this.importing) return;
 
     this.importing = true;
-    this.dailyEntryService.importExcel(this.siteId, file).subscribe({
-      next: (r) => {
+    this.loader.show('Importing Excel...');
+    this.dailyEntryService.importExcel(this.siteId, file).pipe(
+      finalize(() => {
         this.importing = false;
+        this.loader.hide();
+      })
+    ).subscribe({
+      next: (r) => {
         if (!r.success || !r.data) {
           this.toast.error(r.message ?? 'Import failed');
           return;
@@ -807,7 +814,6 @@ export class DailyEntryComponent implements OnInit {
         }
       },
       error: (err) => {
-        this.importing = false;
         this.toast.error(this.extractImportError(err));
       }
     });
